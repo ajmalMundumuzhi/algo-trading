@@ -1,4 +1,3 @@
-
 from datetime import datetime, timezone
 from decimal import Decimal
 from enum import Enum
@@ -43,11 +42,18 @@ class StrategyConfig(BaseModel):
     rsi_sell_threshold: float = Field(default=70, gt=0, lt=100)
     stop_loss_pct: float = Field(default=2.0, gt=0, le=20)
     take_profit_pct: float = Field(default=4.0, gt=0, le=50)
+    require_volume_confirmation: bool = True
+    volume_period: int = Field(default=20, ge=2)
+    volume_multiplier: float = Field(default=1.2, gt=0, le=10)
 
     @model_validator(mode="after")
-    def validate_periods(self):
+    def validate_parameters(self):
         if self.fast_ema_period >= self.slow_ema_period:
             raise ValueError("Fast EMA must be shorter than slow EMA")
+
+        if self.rsi_buy_threshold >= self.rsi_sell_threshold:
+            raise ValueError("RSI buy threshold must be below sell threshold")
+
         return self
 
 
@@ -69,8 +75,15 @@ class StrategySignal(BaseModel):
     @model_validator(mode="after")
     def validate_prices(self):
         if self.direction == SignalDirection.BUY:
-            if self.entry is None or self.stop_loss is None or self.take_profit is None:
-                raise ValueError("BUY signal requires entry, stop loss and take profit")
+            if (
+                self.entry is None
+                or self.stop_loss is None
+                or self.take_profit is None
+            ):
+                raise ValueError(
+                    "BUY signal requires entry, stop loss and take profit"
+                )
+
             if not self.stop_loss < self.entry < self.take_profit:
                 raise ValueError("BUY signal prices are inconsistent")
 
