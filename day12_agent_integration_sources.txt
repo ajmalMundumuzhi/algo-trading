@@ -1,0 +1,673 @@
+
+
+========== FILE: app\agents\technical\pipeline.py ==========
+
+import pandas as pd
+
+from app.agents.market_data.collector import fetch_market_snapshot
+from app.agents.technical.config import INDICATOR_CONFIG
+from app.agents.technical.report import build_technical_report
+
+
+def get_required_candles() -> int:
+    config = INDICATOR_CONFIG
+
+    return max(
+        config.minimum_candles,
+        config.slow_ema + 1,
+        config.macd_slow + config.macd_signal,
+        config.volume_average_period + 1,
+    )
+
+
+async def run_technical_analysis(
+    exchange,
+    symbol: str,
+    timeframe: str = "1h",
+    limit: int = 100,
+) -> dict:
+    snapshot = await fetch_market_snapshot(
+        exchange=exchange,
+        symbol=symbol,
+        timeframe=timeframe,
+        limit=limit,
+    )
+
+    candles = pd.DataFrame(snapshot["candles"])
+
+    market_metadata = {
+        "ticker": snapshot["ticker"],
+        "candles_received": len(candles),
+        "rejected_candles": snapshot["rejected_candles"],
+        "incomplete_candles": snapshot["incomplete_candles"],
+    }
+
+    if candles.empty:
+        return {
+            "status": "insufficient_data",
+            "symbol": symbol,
+            "timeframe": timeframe,
+            "market_data": market_metadata,
+            "technical_analysis": {
+                "status": "insufficient_data",
+                "candles_available": 0,
+                "required_candles": get_required_candles(),
+                "score": None,
+            },
+        }
+
+    report = build_technical_report(
+        candles=candles,
+        symbol=symbol,
+        timeframe=timeframe,
+    )
+
+    return {
+        "status": report["status"],
+        "symbol": symbol,
+        "timeframe": timeframe,
+        "market_data": market_metadata,
+        "technical_analysis": report,
+    }
+
+
+========== FILE: app\agents\strategy\engine.py ==========
+
+from app.agents.strategy.registry import StrategyRegistry
+from app.agents.strategy.schemas import Candle, StrategySignal
+
+
+class StrategyEngine:
+
+    def __init__(self, registry: StrategyRegistry):
+        self.registry = registry
+
+    def evaluate(
+        self,
+        strategy_id: str,
+        symbol: str,
+        candles: list[dict | Candle],
+    ) -> StrategySignal:
+        strategy = self.registry.get(strategy_id)
+
+        validated_candles = [
+            candle if isinstance(candle, Candle) else Candle.model_validate(candle)
+            for candle in candles
+        ]
+
+        return strategy.generate_signal(
+            symbol=symbol,
+            candles=validated_candles,
+        )
+
+
+========== FILE: app\agents\strategy\registry.py ==========
+
+from app.agents.strategy.interface import BaseStrategy
+
+
+class StrategyRegistry:
+
+    def __init__(self):
+        self._strategies: dict[str, BaseStrategy] = {}
+
+    def register(self, strategy: BaseStrategy) -> None:
+        strategy_id = strategy.config.strategy_id
+
+        if strategy_id in self._strategies:
+            raise ValueError(f"Strategy already registered: {strategy_id}")
+
+        self._strategies[strategy_id] = strategy
+
+    def get(self, strategy_id: str) -> BaseStrategy:
+        strategy = self._strategies.get(strategy_id)
+
+        if strategy is None:
+            raise KeyError(f"Strategy not found: {strategy_id}")
+
+        return strategy
+
+    def list_strategies(self) -> list[str]:
+        return list(self._strategies.keys())
+
+
+========== FILE: app\agents\strategy\schemas.py ==========
+from datetime import datetime, timezone
+from decimal import Decimal
+from enum import Enum
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+
+class SignalDirection(str, Enum):
+    BUY = "BUY"
+    SELL = "SELL"
+    HOLD = "HOLD"
+
+
+class Candle(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    timestamp: datetime
+    open: Decimal = Field(gt=0)
+    high: Decimal = Field(gt=0)
+    low: Decimal = Field(gt=0)
+    close: Decimal = Field(gt=0)
+    volume: Decimal = Field(ge=0)
+
+    @model_validator(mode="after")
+    def validate_ohlc(self):
+        if self.high < max(self.open, self.close, self.low):
+            raise ValueError("Candle high is inconsistent")
+        if self.low > min(self.open, self.close, self.high):
+            raise ValueError("Candle low is inconsistent")
+        return self
+
+
+class StrategyConfig(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    strategy_id: str = Field(min_length=1)
+    enabled: bool = True
+    fast_ema_period: int = Field(default=20, ge=2)
+    slow_ema_period: int = Field(default=50, ge=3)
+    rsi_period: int = Field(default=14, ge=2)
+    rsi_buy_threshold: float = Field(default=65, gt=0, lt=100)
+    rsi_sell_threshold: float = Field(default=70, gt=0, lt=100)
+    stop_loss_pct: float = Field(default=2.0, gt=0, le=20)
+    take_profit_pct: float = Field(default=4.0, gt=0, le=50)
+    require_volume_confirmation: bool = True
+    volume_period: int = Field(default=20, ge=2)
+    volume_multiplier: float = Field(default=1.2, gt=0, le=10)
+
+    @model_validator(mode="after")
+    def validate_parameters(self):
+        if self.fast_ema_period >= self.slow_ema_period:
+            raise ValueError("Fast EMA must be shorter than slow EMA")
+
+        if self.rsi_buy_threshold >= self.rsi_sell_threshold:
+            raise ValueError("RSI buy threshold must be below sell threshold")
+
+        return self
+
+
+class StrategySignal(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    strategy_id: str
+    symbol: str
+    direction: SignalDirection
+    entry: Decimal | None = None
+    stop_loss: Decimal | None = None
+    take_profit: Decimal | None = None
+    timestamp: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc)
+    )
+    reason: str
+    metadata: dict = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def validate_prices(self):
+        if self.direction == SignalDirection.BUY:
+            if (
+                self.entry is None
+                or self.stop_loss is None
+                or self.take_profit is None
+            ):
+                raise ValueError(
+                    "BUY signal requires entry, stop loss and take profit"
+                )
+
+            if not self.stop_loss < self.entry < self.take_profit:
+                raise ValueError("BUY signal prices are inconsistent")
+
+        if self.direction == SignalDirection.SELL:
+            if self.entry is None:
+                raise ValueError("SELL signal requires an entry price")
+
+        return self
+
+
+========== FILE: app\agents\strategy\interface.py ==========
+
+from abc import ABC, abstractmethod
+
+from app.agents.strategy.schemas import Candle, StrategyConfig, StrategySignal
+
+
+class BaseStrategy(ABC):
+
+    def __init__(self, config: StrategyConfig):
+        self.config = config
+
+    @abstractmethod
+    def generate_signal(
+        self,
+        symbol: str,
+        candles: list[Candle],
+    ) -> StrategySignal:
+        raise NotImplementedError
+
+
+========== FILE: app\agents\strategy\strategies\trial_strategy.py ==========
+from decimal import Decimal
+
+from app.agents.strategy.interface import BaseStrategy
+from app.agents.strategy.schemas import (
+    Candle,
+    SignalDirection,
+    StrategyConfig,
+    StrategySignal,
+)
+
+
+def calculate_ema(values: list[float], period: int) -> float:
+    if period < 1 or len(values) < period:
+        raise ValueError("Insufficient values for EMA")
+
+    multiplier = 2 / (period + 1)
+    ema = sum(values[:period]) / period
+
+    for value in values[period:]:
+        ema = (value - ema) * multiplier + ema
+
+    return ema
+
+
+def calculate_rsi(values: list[float], period: int) -> float:
+    if period < 1 or len(values) <= period:
+        raise ValueError("Insufficient values for RSI")
+
+    gains = []
+    losses = []
+
+    for index in range(1, len(values)):
+        change = values[index] - values[index - 1]
+        gains.append(max(change, 0))
+        losses.append(max(-change, 0))
+
+    average_gain = sum(gains[:period]) / period
+    average_loss = sum(losses[:period]) / period
+
+    for index in range(period, len(gains)):
+        average_gain = (
+            average_gain * (period - 1) + gains[index]
+        ) / period
+        average_loss = (
+            average_loss * (period - 1) + losses[index]
+        ) / period
+
+    if average_loss == 0:
+        return 100.0 if average_gain > 0 else 50.0
+
+    relative_strength = average_gain / average_loss
+    return 100 - (100 / (1 + relative_strength))
+
+
+class TrialStrategy(BaseStrategy):
+    def __init__(self, config: StrategyConfig | None = None):
+        super().__init__(
+            config or StrategyConfig(strategy_id="trial_ema_rsi")
+        )
+
+    def generate_signal(
+        self,
+        symbol: str,
+        candles: list[Candle],
+    ) -> StrategySignal:
+        if not self.config.enabled:
+            return self._hold(symbol, "Strategy is disabled")
+
+        minimum = max(
+            self.config.slow_ema_period + 1,
+            self.config.rsi_period + 1,
+            self.config.volume_period + 1
+            if self.config.require_volume_confirmation
+            else 0,
+        )
+
+        if len(candles) < minimum:
+            return self._hold(symbol, "Insufficient candle history")
+
+        closes = [float(candle.close) for candle in candles]
+        volumes = [float(candle.volume) for candle in candles]
+
+        fast_ema = calculate_ema(
+            closes, self.config.fast_ema_period
+        )
+        slow_ema = calculate_ema(
+            closes, self.config.slow_ema_period
+        )
+
+        previous_fast_ema = calculate_ema(
+            closes[:-1], self.config.fast_ema_period
+        )
+        previous_slow_ema = calculate_ema(
+            closes[:-1], self.config.slow_ema_period
+        )
+
+        rsi = calculate_rsi(closes, self.config.rsi_period)
+
+        bullish_crossover = (
+            previous_fast_ema <= previous_slow_ema
+            and fast_ema > slow_ema
+        )
+
+        bearish_crossover = (
+            previous_fast_ema >= previous_slow_ema
+            and fast_ema < slow_ema
+        )
+
+        average_volume = (
+            sum(volumes[-self.config.volume_period - 1:-1])
+            / self.config.volume_period
+        )
+
+        current_volume = volumes[-1]
+
+        volume_confirmed = (
+            not self.config.require_volume_confirmation
+            or current_volume
+            >= average_volume * self.config.volume_multiplier
+        )
+
+        price = Decimal(str(candles[-1].close))
+
+        stop_loss = price * (
+            Decimal("1")
+            - Decimal(str(self.config.stop_loss_pct / 100))
+        )
+
+        take_profit = price * (
+            Decimal("1")
+            + Decimal(str(self.config.take_profit_pct / 100))
+        )
+
+        metadata = {
+            "fast_ema": fast_ema,
+            "slow_ema": slow_ema,
+            "previous_fast_ema": previous_fast_ema,
+            "previous_slow_ema": previous_slow_ema,
+            "rsi": rsi,
+            "current_volume": current_volume,
+            "average_volume": average_volume,
+            "volume_confirmed": volume_confirmed,
+            "bullish_crossover": bullish_crossover,
+            "bearish_crossover": bearish_crossover,
+        }
+
+        if (
+            bullish_crossover
+            and rsi < self.config.rsi_buy_threshold
+            and volume_confirmed
+        ):
+            return StrategySignal(
+                strategy_id=self.config.strategy_id,
+                symbol=symbol,
+                direction=SignalDirection.BUY,
+                entry=price,
+                stop_loss=stop_loss,
+                take_profit=take_profit,
+                reason=(
+                    "Bullish EMA crossover, RSI confirmation "
+                    "and volume confirmation"
+                ),
+                metadata=metadata,
+            )
+
+        if (
+            bearish_crossover
+            or rsi >= self.config.rsi_sell_threshold
+        ):
+            return StrategySignal(
+                strategy_id=self.config.strategy_id,
+                symbol=symbol,
+                direction=SignalDirection.SELL,
+                entry=price,
+                reason="Bearish EMA crossover or RSI exit condition",
+                metadata=metadata,
+            )
+
+        if bullish_crossover and not volume_confirmed:
+            reason = "Bullish crossover rejected: insufficient volume"
+        else:
+            reason = "No entry or exit condition met"
+
+        return self._hold(symbol, reason, metadata)
+
+    def generate_exit_signal(
+        self,
+        symbol: str,
+        current_price: Decimal,
+        entry_price: Decimal,
+    ) -> StrategySignal:
+        current_price = Decimal(str(current_price))
+        entry_price = Decimal(str(entry_price))
+
+        stop_loss = entry_price * (
+            Decimal("1")
+            - Decimal(str(self.config.stop_loss_pct / 100))
+        )
+
+        take_profit = entry_price * (
+            Decimal("1")
+            + Decimal(str(self.config.take_profit_pct / 100))
+        )
+
+        if current_price <= stop_loss:
+            reason = "Stop-loss price reached"
+        elif current_price >= take_profit:
+            reason = "Take-profit price reached"
+        else:
+            return self._hold(
+                symbol,
+                "Neither stop-loss nor take-profit reached",
+                {
+                    "current_price": str(current_price),
+                    "stop_loss": str(stop_loss),
+                    "take_profit": str(take_profit),
+                },
+            )
+
+        return StrategySignal(
+            strategy_id=self.config.strategy_id,
+            symbol=symbol,
+            direction=SignalDirection.SELL,
+            entry=current_price,
+            reason=reason,
+            metadata={
+                "position_entry": str(entry_price),
+                "stop_loss": str(stop_loss),
+                "take_profit": str(take_profit),
+            },
+        )
+
+    def _hold(self, symbol, reason, metadata=None):
+        return StrategySignal(
+            strategy_id=self.config.strategy_id,
+            symbol=symbol,
+            direction=SignalDirection.HOLD,
+            reason=reason,
+            metadata=metadata or {},
+        )
+
+
+========== FILE: app\integrations\exchange\client.py ==========
+import ccxt.async_support as ccxt
+
+from app.core.config import settings 
+
+def create_exchange_client():
+    exchange_id = settings.exchange_id
+
+    if not exchange_id:
+        raise ValueError("Exchange ID is not configured.")
+
+    exchange_class = getattr(ccxt, exchange_id, None)
+
+    if exchange_class is None:
+        raise ValueError(f"Unsupported exchange ID: {exchange_id}")
+
+    return exchange_class({
+        "enableRateLimit": True,
+        "timeout": 30000,
+        "options": {
+            "defaultType": "spot"
+        },
+    })
+
+
+========== FILE: app\agents\head_of_desk\proposal_repository.py ==========
+
+from datetime import timedelta, timezone
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.agents.head_of_desk.schemas import TradeProposal
+from app.models.exchange_account import ExchangeAccount
+from app.models.trade_proposal import TradeProposalRecord
+
+
+PROPOSAL_EXPIRY_MINUTES = 30
+
+
+class ProposalPersistenceError(Exception):
+    pass
+
+
+def persist_trade_proposal(
+    session: Session,
+    proposal: TradeProposal,
+    exchange_account_id: UUID,
+) -> TradeProposalRecord:
+    account = session.execute(
+        select(ExchangeAccount).where(
+            ExchangeAccount.id == exchange_account_id,
+            ExchangeAccount.is_active.is_(True),
+            ExchangeAccount.environment == "paper",
+        )
+    ).scalar_one_or_none()
+
+    if account is None:
+        raise ProposalPersistenceError(
+            "An active paper exchange account is required"
+        )
+
+    existing = session.execute(
+        select(TradeProposalRecord).where(
+            TradeProposalRecord.proposal_id == proposal.proposal_id
+        )
+    ).scalar_one_or_none()
+
+    if existing is not None:
+        raise ProposalPersistenceError(
+            f"Proposal {proposal.proposal_id} already exists"
+        )
+
+    created_at = proposal.created_at
+
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+
+    expires_at = created_at + timedelta(
+        minutes=PROPOSAL_EXPIRY_MINUTES
+    )
+
+    record = TradeProposalRecord(
+        proposal_id=proposal.proposal_id,
+        exchange_account_id=exchange_account_id,
+        symbol=proposal.symbol,
+        timeframe=proposal.timeframe,
+        decision=proposal.decision,
+        entry_price=(
+            Decimal(str(proposal.entry_price))
+            if proposal.entry_price is not None
+            else None
+        ),
+        stop_loss=(
+            Decimal(str(proposal.stop_loss))
+            if proposal.stop_loss is not None
+            else None
+        ),
+        take_profit=(
+            Decimal(str(proposal.take_profit))
+            if proposal.take_profit is not None
+            else None
+        ),
+        strategy_id=proposal.strategy_id,
+        agreement_score=Decimal(str(proposal.agreement_score)),
+        supporting_agents=jsonable_encoder(proposal.supporting_agents),
+        conflicting_agents=jsonable_encoder(proposal.conflicting_agents),
+        reasons=jsonable_encoder(proposal.reasons),
+        risks=jsonable_encoder(proposal.risks),
+        evidence=jsonable_encoder(proposal.evidence),
+        human_approval_required=True,
+        approval_status="pending",
+        risk_validation_status="pending",
+        risk_assessment=None,
+        risk_assessed_at=None,
+        approved_by=None,
+        approved_at=None,
+        rejected_by=None,
+        rejected_at=None,
+        approval_note=None,
+        execution_status="pending",
+        executed_at=None,
+        proposal_created_at=created_at,
+        expires_at=expires_at,
+    )
+
+    try:
+        session.add(record)
+        session.commit()
+        session.refresh(record)
+
+    except IntegrityError as exc:
+        session.rollback()
+        raise ProposalPersistenceError(
+            "Proposal could not be saved because its ID already exists "
+            "or a database constraint was violated"
+        ) from exc
+
+    except Exception:
+        session.rollback()
+        raise
+
+    return record
+
+
+========== FILE: app\core\database.py ==========
+
+from collections.abc import Generator
+
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+
+from app.core.config import settings
+from app.models.base import Base
+
+engine = create_engine(
+    settings.database_url,
+    pool_pre_ping=True,
+    echo=settings.debug,
+)
+
+SessionLocal = sessionmaker(
+    bind=engine,
+    autoflush=False,
+    autocommit=False,
+)
+
+
+def get_db() -> Generator[Session, None, None]:
+    db = SessionLocal()
+
+    try:
+        yield db
+    finally:
+        db.close()

@@ -10,7 +10,7 @@ class Settings(BaseSettings):
         env_file=".env",
         env_file_encoding="utf-8",
         case_sensitive=False,
-        extra="ignore"
+        extra="ignore",
     )
 
     app_name: str = "Algo Trading"
@@ -19,6 +19,10 @@ class Settings(BaseSettings):
 
     database_url: str
     redis_url: str = "redis://localhost:5379/0"
+
+    jwt_secret_key: SecretStr
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 30
 
     anthropic_api_key: SecretStr | None = None
     anthropic_sonnet_model: str | None = None

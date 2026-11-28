@@ -1,5 +1,5 @@
 {
-    "generated_at": "2026-11-19T14:44:10.077948+00:00",
+    "generated_at": "2026-11-28T09:26:45.575485+00:00",
     "agent": "small_cap_research",
     "total_projects": 5,
     "ready_for_review": 0,
@@ -7,12 +7,12 @@
     "insufficient_data": 0,
     "projects": [
         {
-            "name": "Tradable LatAm Fintech SSTN",
-            "symbol": "pc0000097",
-            "coingecko_id": "tradable-latam-fintech-sstn",
+            "name": "JPYSC",
+            "symbol": "jpysc",
+            "coingecko_id": "jpysc",
             "market_cap_rank": 201,
-            "market_cap": 134000000,
-            "current_price": 1.0,
+            "market_cap": 126600506,
+            "current_price": 0.00626743,
             "total_volume": 0.0,
             "research_status": "partial",
             "watchlist_status": "pending",
@@ -43,16 +43,14 @@
             "source_status": {
                 "defillama": "unavailable",
                 "github": "unverified",
-                "token_contract": "unavailable",
-                "goplus": "unavailable",
+                "token_contract": "available",
+                "goplus": "available",
                 "news": "unavailable",
                 "market_data": "unavailable"
             },
             "missing_sources": [
                 "defillama",
                 "github",
-                "token_contract",
-                "goplus",
                 "news",
                 "market_data"
             ],
@@ -84,119 +82,6 @@
                 },
                 {
                     "category": "security",
-                    "reason": "GoPlus security data is unavailable"
-                },
-                {
-                    "category": "news_sentiment",
-                    "reason": "News sentiment data is unavailable"
-                }
-            ],
-            "evidence": {
-                "market_fundamentals": {
-                    "market_cap_rank": 201,
-                    "market_cap_usd": 134000000.0,
-                    "volume_24h_usd": 0.0,
-                    "volume_to_market_cap_ratio": 0.0,
-                    "rank_score": 74.94,
-                    "market_cap_score": 100,
-                    "liquidity_score": 0.0,
-                    "method": "Preliminary market fundamentals heuristic"
-                },
-                "development_activity": {
-                    "reason": "GitHub repository is not verified and available",
-                    "repository_status": "unverified",
-                    "matched_repository": null
-                },
-                "project_growth": {
-                    "reason": "DeFiLlama data is unavailable"
-                },
-                "security": {
-                    "reason": "GoPlus security data is unavailable",
-                    "source_status": "unavailable"
-                },
-                "news_sentiment": {
-                    "reason": "News sentiment data is unavailable"
-                }
-            },
-            "identified_risks": [],
-            "research_conclusion": "Provisional research score - additional data required before final evaluation",
-            "human_review_required": true
-        },
-        {
-            "name": "EigenCloud (prev. EigenLayer)",
-            "symbol": "eigen",
-            "coingecko_id": "eigenlayer",
-            "market_cap_rank": 202,
-            "market_cap": 133457503,
-            "current_price": 0.130413,
-            "total_volume": 17859338,
-            "research_status": "partial",
-            "watchlist_status": "pending",
-            "score": 94.94,
-            "provisional_score": 94.94,
-            "coverage_adjusted_score": 23.73,
-            "score_type": "provisional",
-            "score_reliability": "low",
-            "score_warning": "Very limited research coverage. The provisional score is based on a small subset of categories and must not be used to rank or approve this project.",
-            "is_final": false,
-            "coverage": 25.0,
-            "available_categories": [
-                "market_fundamentals"
-            ],
-            "unavailable_categories": [
-                "development_activity",
-                "project_growth",
-                "security",
-                "news_sentiment"
-            ],
-            "category_scores": {
-                "market_fundamentals": 94.94,
-                "development_activity": null,
-                "project_growth": null,
-                "security": null,
-                "news_sentiment": null
-            },
-            "source_status": {
-                "defillama": "unavailable",
-                "github": "unverified",
-                "token_contract": "available",
-                "goplus": "available",
-                "news": "unavailable",
-                "market_data": "available"
-            },
-            "missing_sources": [
-                "defillama",
-                "github",
-                "news"
-            ],
-            "market_data": {
-                "status": "available",
-                "reason": null,
-                "timeframe": "1h",
-                "latest_candle_price": 0.1313,
-                "previous_candle_price": 0.1321,
-                "price_change_pct": -0.6056,
-                "volume": 525507.56,
-                "latest_candle_timestamp": "2026-11-19T13:00:00+00:00",
-                "candle_age_minutes": 44.1
-            },
-            "missing_categories": [
-                "development_activity",
-                "project_growth",
-                "security",
-                "news_sentiment"
-            ],
-            "research_gaps": [
-                {
-                    "category": "development_activity",
-                    "reason": "GitHub repository is not verified and available"
-                },
-                {
-                    "category": "project_growth",
-                    "reason": "DeFiLlama data is unavailable"
-                },
-                {
-                    "category": "security",
                     "reason": "Insufficient GoPlus indicators for scoring"
                 },
                 {
@@ -206,13 +91,13 @@
             ],
             "evidence": {
                 "market_fundamentals": {
-                    "market_cap_rank": 202,
-                    "market_cap_usd": 133457503.0,
-                    "volume_24h_usd": 17859338.0,
-                    "volume_to_market_cap_ratio": 0.1338,
-                    "rank_score": 74.69,
+                    "market_cap_rank": 201,
+                    "market_cap_usd": 126600506.0,
+                    "volume_24h_usd": 0.0,
+                    "volume_to_market_cap_ratio": 0.0,
+                    "rank_score": 74.94,
                     "market_cap_score": 100,
-                    "liquidity_score": 100,
+                    "liquidity_score": 0.0,
                     "method": "Preliminary market fundamentals heuristic"
                 },
                 "development_activity": {
@@ -259,51 +144,50 @@
             "human_review_required": true
         },
         {
-            "name": "Theta Network",
-            "symbol": "theta",
-            "coingecko_id": "theta-token",
-            "market_cap_rank": 203,
-            "market_cap": 132927584,
-            "current_price": 0.132928,
-            "total_volume": 3240612,
+            "name": "Vision",
+            "symbol": "vsn",
+            "coingecko_id": "vision-3",
+            "market_cap_rank": 202,
+            "market_cap": 126304258,
+            "current_price": 0.03296471,
+            "total_volume": 4778905,
             "research_status": "partial",
             "watchlist_status": "pending",
-            "score": 54.27,
-            "provisional_score": 54.27,
-            "coverage_adjusted_score": 24.42,
+            "score": 69.37,
+            "provisional_score": 69.37,
+            "coverage_adjusted_score": 27.75,
             "score_type": "provisional",
             "score_reliability": "low",
             "score_warning": "Very limited research coverage. The provisional score is based on a small subset of categories and must not be used to rank or approve this project.",
             "is_final": false,
-            "coverage": 45.0,
+            "coverage": 40.0,
             "available_categories": [
                 "market_fundamentals",
-                "development_activity"
-            ],
-            "unavailable_categories": [
-                "project_growth",
-                "security",
                 "news_sentiment"
             ],
+            "unavailable_categories": [
+                "development_activity",
+                "project_growth",
+                "security"
+            ],
             "category_scores": {
-                "market_fundamentals": 71.83,
-                "development_activity": 32.31,
+                "market_fundamentals": 83.99,
+                "development_activity": null,
                 "project_growth": null,
                 "security": null,
-                "news_sentiment": null
+                "news_sentiment": 45.0
             },
             "source_status": {
                 "defillama": "unavailable",
-                "github": "available",
-                "token_contract": "unavailable",
-                "goplus": "unavailable",
+                "github": "unverified",
+                "token_contract": "available",
+                "goplus": "available",
                 "news": "available",
                 "market_data": "unavailable"
             },
             "missing_sources": [
                 "defillama",
-                "token_contract",
-                "goplus",
+                "github",
                 "market_data"
             ],
             "market_data": {
@@ -318,11 +202,324 @@
                 "candle_age_minutes": null
             },
             "missing_categories": [
+                "development_activity",
                 "project_growth",
-                "security",
-                "news_sentiment"
+                "security"
             ],
             "research_gaps": [
+                {
+                    "category": "development_activity",
+                    "reason": "GitHub repository is not verified and available"
+                },
+                {
+                    "category": "project_growth",
+                    "reason": "DeFiLlama data is unavailable"
+                },
+                {
+                    "category": "security",
+                    "reason": "Insufficient GoPlus indicators for scoring"
+                }
+            ],
+            "evidence": {
+                "market_fundamentals": {
+                    "market_cap_rank": 202,
+                    "market_cap_usd": 126304258.0,
+                    "volume_24h_usd": 4778905.0,
+                    "volume_to_market_cap_ratio": 0.0378,
+                    "rank_score": 74.69,
+                    "market_cap_score": 100,
+                    "liquidity_score": 75.67,
+                    "method": "Preliminary market fundamentals heuristic"
+                },
+                "development_activity": {
+                    "reason": "GitHub repository is not verified and available",
+                    "repository_status": "unverified",
+                    "matched_repository": null
+                },
+                "project_growth": {
+                    "reason": "DeFiLlama data is unavailable"
+                },
+                "security": {
+                    "reason": "Insufficient GoPlus indicators for scoring",
+                    "evaluated_checks": 3,
+                    "checks": {
+                        "is_open_source": {
+                            "value": true,
+                            "risk_detected": false,
+                            "penalty": 0
+                        }
+                    },
+                    "tax_results": {
+                        "buy_tax": {
+                            "value": 0.0,
+                            "penalty": 0
+                        },
+                        "sell_tax": {
+                            "value": 0.0,
+                            "penalty": 0
+                        }
+                    },
+                    "critical_flags": []
+                },
+                "news_sentiment": {
+                    "period_days": 7,
+                    "article_count": 20,
+                    "sentiment_counts": {
+                        "positive": 0,
+                        "negative": 2,
+                        "neutral": 18
+                    },
+                    "severity_counts": {
+                        "low": 20,
+                        "medium": 0,
+                        "high": 0,
+                        "critical": 0
+                    },
+                    "score": 45.0,
+                    "scoring_method": "Severity-weighted sentiment heuristic: positive=+1, neutral=0, negative=-1",
+                    "discovery_sources": [
+                        "Google News RSS"
+                    ],
+                    "articles": [
+                        {
+                            "title": "Insights: How Diabetes Affects Our Vision - NYC Health + Hospitals",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMikAFBVV95cUxPQm1HTlZ6bm1CdHJQbGpOR2RNVGpDbWpObExVRW5rdmRSUmloM1IzMmY3LU96LXdxaXBJU1kzR2hxWjhvZVpORk9WYVZrVnl0OWlUQ2prUWNzSHZ4Z2JKQ0tvbGFtZjhwbEpwY2hLUG55c2dtMjJvOU1iczZMUWdqNkJYd2I0QnVTLXdQMUIwWkc?oc=5",
+                            "published_at": "2026-11-24T13:21:18+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Let's Talk Vision - Nissan Global",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMidkFVX3lxTE5TMjJqMWZjVGp1NGFpWE5oVmNoV2tSeGNUZmRsZUZJRmQ5THY1dUtuVWN6clZCMUtab2hBNVhiQVRhbGxENG1mUlJRTUg3V0hpVnVfU21QRzVxTmt3a2VTMmdCcW9QRVNXdWl3NzlHNGtUWEZZb3c?oc=5",
+                            "published_at": "2026-11-23T08:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Protecting Vision in Children with Rheumatic Disease - Research Horizons",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQc2JCb3JfVjBUcmVEYWQ5TmIwX1Q2OUZzcGJlanRNYzhkUVFRazNnUkRYZW96SDZGTjZDQWxvUTJRMG5iOVc1X1pzeExoVTYzOU5UbWFzdDJNRER1b2JhSWlIcGpiVTNkRDRWOVRwTTVDQzJieG1neGx5MzhRbWNmeEhnV3BnNC1xMXY5dkZmMFRzQTRjVVA4OTZUaDdmdw?oc=5",
+                            "published_at": "2026-11-23T16:13:26+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jensen Huang’s Vision for the New Nvidia Is a Lot Like the Old One - WSJ",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxPUFk5djk0NTVmLWdrc3EwZHlTY2ZHeVNYVkZBUHp1WkJ6UHN0elFTODd2dVJPVVh0Nnp2cWVFMGQ2SDFuNU4wQi1penUwNHpMX2ZTaFI1cGJ0VFB5ZWdKS2F3cVhfRlhDU2ExbmtjZjE0Y2ZpaUd6Q2NOa2FiYk0xSkg2YmcxaXVacU1wQ0FCNzM2SEYyckNTLTFNM214dTR2REpoYw?oc=5",
+                            "published_at": "2026-11-25T02:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Eye surgeries bring patient’s vision into focus - University of Michigan Health",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxNcXNkV0x1Q1BjcWlacjdmdm1DS3VtWUJPZkVFdDR1cVJyaDRtM2VFZ3F4QmwxRGEzc1NzczVPdGRRVGpwUlFsYXJYT0pIZlh5dXVOMGRMWHF2WHpWRzEwR1o2VGNZRFVLR002YlBHUDlFdGRqaXkwZEFDVHN6V3kwUUc1UE1mZw?oc=5",
+                            "published_at": "2026-11-25T12:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Hera surveys asteroids with superhuman vision - Phys.org",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMigAFBVV95cUxQLVlaeVZlQ2x0U2xPcHpxdEpvZDVVbHZTalJFVW94TDNIRUQ4eHBjbG1fZEIwVzd0UXRyS2otQXNZS3Z6T1h4NVYwbDdkbGc1czlYR29kMkc0Mnl3Nk5ETDBxdzBEQ3U3aGViY2d0T0R0T1BiTTIyU21uRGpCN2FrXw?oc=5",
+                            "published_at": "2026-11-23T22:00:01+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Scientist develops experimental drug that reverses MS-related paralysis and vision loss in lab model - American Hospital Association",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMi3AFBVV95cUxQWVVlN2NDZk1UTjBnUTN3TVMxMEFTQ2dNdXhLZXY4dC1ld2VldmxBMkJCMUJKMXRjZGl1b1JqYWVtMzNqMjhianEzYnpFNjNubDBIWWtOdWpSazktS2JZY2k4aWJIOU5HMU9OYTNJakRFcE9GN0YzdmNqLTh4SnE1cDJNZXBDakpPVHFuUFVHQklCd1RWSDZlc2R6MzBMbFR3MC1OUlVIOGVjcHdSTGx0cUlZVFhzbjEtcS1wbjVRUXB6T3J5SXBuOFZ5R2U1Y0FMdU5qZ3ZyUG54cjkw?oc=5",
+                            "published_at": "2026-11-27T11:42:23+00:00",
+                            "sentiment": "negative",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Rival AI leaders push back against Anthropic vision of surrendering human agency to AI - Axios",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiggFBVV95cUxOLVR2OXI5dkJUZ2U5UXNvWllBeTJXVGVyaG9ZZmhqLWFXcXVGNFdoRE9sTnhLaXVyZkZLQWZQVndpNnJtRzJiWmRiLWRKNThfQlZCRXd4dWliUndRVzV3M3Jib0hFc2tIUjhpMEdKLWJhcmpWV1UxdHFXRWlTNU9UN2dn?oc=5",
+                            "published_at": "2026-11-25T10:05:38+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Fans are paying the price for baseball’s lack of vision - Yahoo Sports",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxONnJYck9KeVAtVWJJSTA5ODFiZXNON0JWdktNNTVZZm90S2Jham5iOGRucHVnZ3Qtc0FIaElGSXNIRGp3YnhYVGUwaldHa1RoNTlMMzdYR25DVkdvWTZVcV9iQkg2Zzd5RlFESDZPRWxIY3hIWS1uLVhJZUJzMmtCZlEteE5qVFk?oc=5",
+                            "published_at": "2026-11-21T16:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Vandal Vision - University of Idaho Athletics",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiUkFVX3lxTE9GNldXek5seFluTDhUV3l5VEhEZmx5M05wUm9xUTFOUUpUZFZ4YlhwMThQUWZENFJyTWtJd0tFaEU2SGNEb2hMb0dzOUx1eFVPRlE?oc=5",
+                            "published_at": "2026-11-25T00:05:54+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "VISION Framework: Reimaging product cost optimization - Roland Berger",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMipwFBVV95cUxOOVk0RXNZY3FIcHVEam1NZlgwcW1KZEVuUk10VHVGUWRrOVBXaUhUOUFDSkltbE5xUnlOVUEyMUpVZXNZZEFRMVdERlBtVjZkbUd6a09CUmhRYndxTVZqUDlIY2t2cE15aUhIY0dBdHdiWXU0QmN2Mk13VExmSnh0YlBaUTU4QXZLNEpGTk5wU3dYSzhUclNvc1ViVWlwU2Jfc3NDSVRsWQ?oc=5",
+                            "published_at": "2026-11-24T20:02:56+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Patients Claim GLP-1s Caused Vision Loss. Now the Drugs Will Have a Warning Label - Bloomberg.com",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMixAFBVV95cUxNSzNCeGs2Mk9CMEVvSWpmVmF0YkVlLVY4Tk5ELUticy1nRVFxSnVLTTZYZjBWOTdwcnNqNzJ1TUhidXczR3pCVDlaNUJUXzRKUFJCWUtKZDRKZFVTN1VZMU5LYjViY1UwX2VDQ2RtZzdnX2FxSmNsSlBqUGFyMTMxRnB6ZXdQQUQtMWE2NVJENzBxSFB5UWR5eEJ1Rjl4a3lSWXRacjA0aEdvdnpfd19GTm9MOXpnekx5LUI2dEZ3Mm9JZkJa?oc=5",
+                            "published_at": "2026-11-25T11:30:01+00:00",
+                            "sentiment": "negative",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Saudi Arabia shifts Vision 2030 spending amid economic and security pressure - CNBC",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiekFVX3lxTE5kTDVKTld6YXNveU40V0o0bWRaUDB0b0VNRmJ5RVlERWo5OUdVVXBsNGpTQmlSUzRDTDQzc193VG1QR0p6RDZPWklxZ2ZiM1VMWHdxZkJZUUtSSHlCVHRnSDlHQ3M4bWVPLVVPNjBVVFlaNUZpUEdLVWZR0gF_QVVfeXFMTVh2czYwZTAxaGF2LThUZGJUdnhEUC1pUk9PUnZOLWxJOGd3MUtKdjB0OVAzOWVCRS12Q1BLMEhPTzNqMFM2UUJta2ZHbGdZdC11Yk8tX0dWMVpwTjBJZEJNOEdXRU5QQ0lkMmF4MjQ3b29ZVjI4WGpxTEFZa1FPOA?oc=5",
+                            "published_at": "2026-11-28T06:00:01+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "A window beyond vision: unveiling von Hippel–Lindau disease through a retinal capillary hemangioblastoma - Nature",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9NbUUzd0FLR2NGZ2lKTy1PTzNhNkxCSXlDWmhxZWZvRXRCYVQ3TjJlUU1VUFlVY01qQTlERUZPc0pHaEQ3c0VIVWFydWQyVl8wRmFqdnJiaV90Q1kzazVZ?oc=5",
+                            "published_at": "2026-11-27T09:19:40+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "MBTA Revisits Its Long-Term Vision for Regional Rail - Streetsblog Massachusetts",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMilwFBVV95cUxOLVEzc21HTUx0Q096OTUyQ242aURCWHFVRm0zZjlWN05jT1F0TjFEbFlJdU82Qjhiay10REFkbk9LclZYeHktQzFoQnJ1c25BUC0yOWpCNGx1b1JQby04ai1hckxPcDV4SmgxdVhjaUMtWUV2djNFX29kVlhhdHhFTHlpZHJTaGxyMzExcDQtaVpCUm5ySnFv?oc=5",
+                            "published_at": "2026-11-25T20:37:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Op-Ed | In 2028, Farmers Need a Vision to Vote For - Food Tank",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiigFBVV95cUxQby1HN3JiUkJRWloyMkNlUWlUcHNkU19nYkE5djYwbkZDZVdGYUstWDByVDRHMWxUc3NiYmhoNFlFQXpzYnhfSWpkVGNLNmRMMms1bWN4WVFZRGx0am1KV0JLM1ZwQmxLdndsWUpOVVZzZkxBU0hBaHdMaG5fVXV3Q2hEOENHVU9LM1E?oc=5",
+                            "published_at": "2026-11-25T11:00:30+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Marc Marquez reveals double vision issues contributed to retirement - Motorsport.com",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMitwFBVV95cUxQbk1XYUlGc2l5QUprVF85OHZRSHVaV0ptTVNDNTU3VG02ZDBEdDVjblpybUFralNtNXlwa3pEYzRJTmh0a3VEZHYxdGloTnNFLWdsczBxd1MxTGFKYnlxdTRNdF9nQ2JyN0pfNVpJUnVxMVRDa2JfTWRNTmpEa1czTzNpT1VSS3lCTHpQdUgtS3BsRjU4UG1KZnJDd1BqZ0JBZi1WUHNkM3Vwb3hLY3FXaDFNaGhTWm8?oc=5",
+                            "published_at": "2026-11-27T16:39:25+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Pope Leo visits Rome church where a vision of the Virgin Mary inspired a dramatic conversion - OSV News",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiuAFBVV95cUxQUWVBODM0dXhnVmt5WWdiX1ZGam43MmJnRWJRN0o3ckRrbTBTZnZCRlNKeWFTVGhFelhnZlpfS0tqNVRnRDk0ekQ2WXc5emF6YWJqc1pwb3VfcHNnWEtjQXE1QkNGODJvbi1idjQ5ZjU3MEFxOVhkdHUzbkRkcTFhVEdJQkpjb2ZTV3RvdVhOa0p0TG0waFhpd3VnRVA3bGJCeGdEMVZyS1RBd2NCN2Q5aTNFR3YxYWIy?oc=5",
+                            "published_at": "2026-11-27T19:42:53+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Optimized vision transformer with shifted patch and local attention for robust land cover mapping - Nature",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTE9Ud2NPeGZGNm03cmpNdHZPeF9ZSHJuRHhDQnRCZDZxdU5XV1QtLTVfYmUwWmdhNmxTVDZlMWtram9SSzRaaUJjNGlmZXJ0bDdIa0VsSUVGcnB1WDNkZHI4?oc=5",
+                            "published_at": "2026-11-25T15:34:28+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Vision sensors that remember the scene and report change - Nature",
+                            "source": "google_news_vision_3",
+                            "url": "https://news.google.com/rss/articles/CBMiX0FVX3lxTFBJeVBHMVpGOVB0OFNubUVFQVlLdmtMWFRRSGpzM1h3ODBscnFrdU1yc0pkX25BbnN5dFFJelZYVDFZWEtXVC16dkRmeFVzcjVVbkhyVVZWSFNGdWRwRmI4?oc=5",
+                            "published_at": "2026-11-25T12:04:38+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        }
+                    ],
+                    "evidence_note": "Combined from returned article evidence. Article evidence is limited to the first 20 records per source.",
+                    "method": "Matched article sentiment score"
+                }
+            },
+            "identified_risks": [],
+            "research_conclusion": "Provisional research score - additional data required before final evaluation",
+            "human_review_required": true
+        },
+        {
+            "name": "Jito",
+            "symbol": "jto",
+            "coingecko_id": "jito-governance-token",
+            "market_cap_rank": 203,
+            "market_cap": 125841846,
+            "current_price": 0.229162,
+            "total_volume": 10028650,
+            "research_status": "partial",
+            "watchlist_status": "pending",
+            "score": 81.46,
+            "provisional_score": 81.46,
+            "coverage_adjusted_score": 32.59,
+            "score_type": "provisional",
+            "score_reliability": "low",
+            "score_warning": "Very limited research coverage. The provisional score is based on a small subset of categories and must not be used to rank or approve this project.",
+            "is_final": false,
+            "coverage": 40.0,
+            "available_categories": [
+                "market_fundamentals",
+                "news_sentiment"
+            ],
+            "unavailable_categories": [
+                "development_activity",
+                "project_growth",
+                "security"
+            ],
+            "category_scores": {
+                "market_fundamentals": 94.89,
+                "development_activity": null,
+                "project_growth": null,
+                "security": null,
+                "news_sentiment": 59.09
+            },
+            "source_status": {
+                "defillama": "unavailable",
+                "github": "unverified",
+                "token_contract": "unavailable",
+                "goplus": "unavailable",
+                "news": "available",
+                "market_data": "stale"
+            },
+            "missing_sources": [
+                "defillama",
+                "github",
+                "token_contract",
+                "goplus",
+                "market_data"
+            ],
+            "market_data": {
+                "status": "stale",
+                "reason": null,
+                "timeframe": "1h",
+                "latest_candle_price": 0.2243,
+                "previous_candle_price": 0.2218,
+                "price_change_pct": 1.1271,
+                "volume": 76457.7,
+                "latest_candle_timestamp": "2026-11-22T06:00:00+00:00",
+                "candle_age_minutes": 8786.74
+            },
+            "missing_categories": [
+                "development_activity",
+                "project_growth",
+                "security"
+            ],
+            "research_gaps": [
+                {
+                    "category": "development_activity",
+                    "reason": "GitHub repository is not verified and available"
+                },
                 {
                     "category": "project_growth",
                     "reason": "DeFiLlama data is unavailable"
@@ -330,33 +527,23 @@
                 {
                     "category": "security",
                     "reason": "GoPlus security data is unavailable"
-                },
-                {
-                    "category": "news_sentiment",
-                    "reason": "At least 3 matched analyzed articles are required"
                 }
             ],
             "evidence": {
                 "market_fundamentals": {
                     "market_cap_rank": 203,
-                    "market_cap_usd": 132927584.0,
-                    "volume_24h_usd": 3240612.0,
-                    "volume_to_market_cap_ratio": 0.0244,
+                    "market_cap_usd": 125841846.0,
+                    "volume_24h_usd": 10028650.0,
+                    "volume_to_market_cap_ratio": 0.0797,
                     "rank_score": 74.44,
                     "market_cap_score": 100,
-                    "liquidity_score": 48.76,
+                    "liquidity_score": 100,
                     "method": "Preliminary market fundamentals heuristic"
                 },
                 "development_activity": {
-                    "recent_commit_count": 3,
-                    "recent_commit_data_available": true,
-                    "contributors_count": 8,
-                    "stars": 364,
-                    "commit_score": 15.0,
-                    "contributor_score": 40.0,
-                    "star_score": 64.06,
-                    "verified_repository": "thetatoken/theta-protocol-ledger",
-                    "method": "Preliminary verified GitHub activity heuristic"
+                    "reason": "GitHub repository is not verified and available",
+                    "repository_status": "unverified",
+                    "matched_repository": null
                 },
                 "project_growth": {
                     "reason": "DeFiLlama data is unavailable"
@@ -366,8 +553,116 @@
                     "source_status": "unavailable"
                 },
                 "news_sentiment": {
-                    "reason": "At least 3 matched analyzed articles are required",
-                    "article_count": 2
+                    "period_days": 7,
+                    "article_count": 11,
+                    "sentiment_counts": {
+                        "positive": 2,
+                        "negative": 0,
+                        "neutral": 9
+                    },
+                    "severity_counts": {
+                        "low": 11,
+                        "medium": 0,
+                        "high": 0,
+                        "critical": 0
+                    },
+                    "score": 59.09,
+                    "scoring_method": "Severity-weighted sentiment heuristic: positive=+1, neutral=0, negative=-1",
+                    "discovery_sources": [
+                        "Google News RSS"
+                    ],
+                    "articles": [
+                        {
+                            "title": "Jito Staked SOL Price, JitoSOL Price, Live Charts, and Marketcap - Coinbase",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE5pOUNaRWRZWkU1bUJ1bFF2VzJpQURHd0lreFc0eHhrdmhwZUNmTlFMZFR6SWFwQkt3ajZiNTZsSDhpc3BRcWRfZVRCcmJraFJpemZsRGw4VXcyZw?oc=5",
+                            "published_at": "2026-11-23T08:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jito Plan Puts Foundation First for New Network Fees - Cryptonews.net",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE1ad1loc0tQLTlfZEI2Ykh1a0J0aERNeHp0OHJGLUdpX1lvbEZXaXNRd1pZZmtOUkUzaGs2SnQteXpEUWZWaC1UamxLcmpJYjRaZjhTNkt6bGRJdw?oc=5",
+                            "published_at": "2026-11-23T08:00:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jito Proposal Would Cut JitoSOL Validator Target to 250 - TradingView",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiugFBVV95cUxPYUJwR3dSZEIxdlhkZTJaV1ByZ2I5ZXBYM3I1MEZvdE12aTF2d0ZGc2gwcVczRVR6UmZrc3dYTXA2UmU3TXhMcDNIbXpPeGlwUlhhOHhFSVlqcWRJVjJtYVZDaGt1Z0dlYXBoOWZNZHNoZDBDamM2MHdmNWtIMzZPRzlMR2pWOEVjMG5QRl9QMGd1XzlYR0MwSUtuM2J2NUc4Z3lTemtDbXFDQzJFTFcyUi1Qc1dqVE1oYmc?oc=5",
+                            "published_at": "2026-11-23T21:46:15+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Will Jito extend losses amid prevailing seller dominance and weak recovery prospects? - Traders Union",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxQQi1sVnVHNElOOGY3eGtlS2Q4dTBiWlNuRHRSTUlOYWNMMDZmTlllNDBQUzYzWktDa0tXVHFJOFZXbDVqRmhLeU5FcUlsRERFU002cWplRDc3R2dGOFZldHVrSEI0aEttUG1Fb2M5aEFLMm5DTnlQMEJtQ1hlaE5SVklPekpSLXJvSUY1Wm42UVBUVmVfOWhMbG95Q2Vwdw?oc=5",
+                            "published_at": "2026-11-21T11:24:20+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "JITO an ‘Akshaya Patra’ for talented students: MLA - The Times of India",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiwAFBVV95cUxOY0t2MFd0NkpWMUFyak9fa0ZBT1BjNXhqamdHT1RrQXpCMXpKbXhtUTZVZlRCZmlrTU9qbkcyTnBaRFV1aUxTV3RGWWpOLWgtbVA3TGZiVDgtWlEwWjNoa1JIdkRvMlA2MEFIZjI0RV85M2VWUTNVNFJ5cXdmb2VGZUlSMVU0WFZnRHVhMWR3WjBwdW9DcmRuV1VJUWtKM29Pa3hOMTdHMHZINEp0Q19RMmpzTWVrQ0gta29zVVNqdmbSAcYBQVVfeXFMUGZmOVJoRW9uVXJmTk5yNmczelNxbFdYazMybldnVzBNVHNWMVJaWUJHTWNGR1JGY1JPS3ZIUmZTNmtNV2VkbHdkRGNucHBINUVmZnFZckRmVWV4MWpzZGwwNGxPSFdIV3Fha0hzYXVWMVVWSTUwNVVxUUl6NDlDSV96QUs1eHFZUERTd3hhSEZRTGFILXNCRmJ2bDIzN0s1aE1raGtuZmpZdkwzZGZpaTN0RVNCMmZWcVpKLW4xWUNpcWhVRDlR?oc=5",
+                            "published_at": "2026-11-24T16:16:00+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Convert 5 JTO (JITO) to ISK (Icelandic Króna) - Bybit",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiWkFVX3lxTE9JVE9wVWtjdEd2VnZ3MmhEMjZtR0pEcjJJOC1iNTRiQVhBU25QRDQ3MjVQWmdfclN5a1dwME82S0NXQlJFdWdoRHdwWjhiLWxBR3RSSkl2ZmtDZw?oc=5",
+                            "published_at": "2026-11-22T03:39:49+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "What's behind Jito's latest 9.7% price surge? - Traders Union",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMimwFBVV95cUxQVkR3YjJyaUlxWHhoUk83Z3NXZlJQbVZWNno1bFQ3V00yZXJZTE80dGhSNjJMQ3M0dmpISXEzTmsxRm1rZVdYeDJTeGNfV2xRQ2dHbU9iT0lTRG9ROG1uNWRrblM1ZFFjVk1MaThMMjJRcFY4OWdleWk4MjNLclEwVnJOOHBmdE5yRzFKbHVPck1RdkVVaGwwUFBOZw?oc=5",
+                            "published_at": "2026-11-22T12:02:21+00:00",
+                            "sentiment": "positive",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jito Price Today: JTO to IDR = Rp4,206 - Pluang",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTE96dUl1NkVqOGdSamxUSmw5aUl1cVRRZHZCb2Q4VHNwZFlGbXZFajN5UUY2TEVzcGtLQXotRDgycnVuYjRZSDJFQ3h3azhUbXJEejhJREdZdw?oc=5",
+                            "published_at": "2026-11-28T07:37:09+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jito rallies as positive momentum lifts price above short-term averages - Traders Union",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxNNHpwWVZQenVUQ2FfWmhpX3dNZlh5V0lBX2p0SERoTW9RX0xlUkd2NGpJX1UzTXprbm5BVkZ1ZkR0X1hEXzRnX1o0X01FTm4ycWlNX1pCU21QZWNtUnpzRTJlU053djdiaTVCaExfZW16U0E0YXpCdHBNbS1HU2RoRm5UaTNnMkI0enhmMkZ3MEx2Q2o3NjhuVUVXSmVXZw?oc=5",
+                            "published_at": "2026-11-26T14:19:37+00:00",
+                            "sentiment": "positive",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Convert 1 JTO (JITO) to USD (United States Dollar) - Bybit",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMiV0FVX3lxTFBtQ09Wa3BTQ241amV6YnB2RS1yRmlZY3ROOHdYNkFYWGMxOXdvTDhFNmJuRjJJSnczc0RpbFdGRGU4X0ZKUGpkMWR4Z09KbDZVUm1RcHlXdw?oc=5",
+                            "published_at": "2026-11-26T16:34:17+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        },
+                        {
+                            "title": "Jito technical analysis: Upward price move targets $0.2506 resistance - Traders Union",
+                            "source": "google_news_jito_governance_token",
+                            "url": "https://news.google.com/rss/articles/CBMioAFBVV95cUxOYThMMXFXVkx5b19uZFdvUW5xWnJLTWV4V3p1WEFmRGtCTTMtUW80YjEtQ2pXUDNtRi1oZENZMHJ3Wk9pOGZja3BzUVAwbXVTcFA0cUdzSm1QYjVZaUtvYVRTMzJBZDVmcVV5V1VKN2RsMklXdmEwdkt3UXFqTEVyUjN4TmlTNmtqU1NrNXdrdjJGMjI1Z05JXzJ0WHdrWE94?oc=5",
+                            "published_at": "2026-11-23T06:45:24+00:00",
+                            "sentiment": "neutral",
+                            "severity": "low"
+                        }
+                    ],
+                    "evidence_note": "Combined from returned article evidence. Article evidence is limited to the first 20 records per source.",
+                    "method": "Matched article sentiment score"
                 }
             },
             "identified_risks": [],
@@ -375,18 +670,18 @@
             "human_review_required": true
         },
         {
-            "name": "OriginTrail",
-            "symbol": "trac",
-            "coingecko_id": "origintrail",
-            "market_cap_rank": 205,
-            "market_cap": 131879669,
-            "current_price": 0.294852,
-            "total_volume": 1496008,
+            "name": "coco",
+            "symbol": "coco",
+            "coingecko_id": "coco-2",
+            "market_cap_rank": 204,
+            "market_cap": 124645664,
+            "current_price": 0.124645,
+            "total_volume": 17750.44,
             "research_status": "partial",
             "watchlist_status": "pending",
-            "score": 73.33,
-            "provisional_score": 73.33,
-            "coverage_adjusted_score": 33.0,
+            "score": 72.21,
+            "provisional_score": 72.21,
+            "coverage_adjusted_score": 32.49,
             "score_type": "provisional",
             "score_reliability": "low",
             "score_warning": "Very limited research coverage. The provisional score is based on a small subset of categories and must not be used to rank or approve this project.",
@@ -402,15 +697,15 @@
                 "news_sentiment"
             ],
             "category_scores": {
-                "market_fundamentals": 60.0,
+                "market_fundamentals": 49.97,
                 "development_activity": null,
                 "project_growth": null,
-                "security": 90.0,
+                "security": 100.0,
                 "news_sentiment": null
             },
             "source_status": {
                 "defillama": "unavailable",
-                "github": "error",
+                "github": "unverified",
                 "token_contract": "available",
                 "goplus": "available",
                 "news": "unavailable",
@@ -454,185 +749,13 @@
             ],
             "evidence": {
                 "market_fundamentals": {
-                    "market_cap_rank": 205,
-                    "market_cap_usd": 131879669.0,
-                    "volume_24h_usd": 1496008.0,
-                    "volume_to_market_cap_ratio": 0.0113,
-                    "rank_score": 73.93,
+                    "market_cap_rank": 204,
+                    "market_cap_usd": 124645664.0,
+                    "volume_24h_usd": 17750.44,
+                    "volume_to_market_cap_ratio": 0.0001,
+                    "rank_score": 74.19,
                     "market_cap_score": 100,
-                    "liquidity_score": 22.69,
-                    "method": "Preliminary market fundamentals heuristic"
-                },
-                "development_activity": {
-                    "reason": "GitHub repository is not verified and available",
-                    "repository_status": "error",
-                    "matched_repository": null
-                },
-                "project_growth": {
-                    "reason": "DeFiLlama data is unavailable"
-                },
-                "security": {
-                    "evaluated_checks": 11,
-                    "checks": {
-                        "is_honeypot": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "cannot_sell_all": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "hidden_owner": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "selfdestruct": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "external_call": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "owner_change_balance": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "is_blacklisted": {
-                            "value": false,
-                            "risk_detected": false,
-                            "penalty": 0
-                        },
-                        "is_mintable": {
-                            "value": true,
-                            "risk_detected": true,
-                            "penalty": 10
-                        },
-                        "is_open_source": {
-                            "value": true,
-                            "risk_detected": false,
-                            "penalty": 0
-                        }
-                    },
-                    "tax_results": {
-                        "buy_tax": {
-                            "value": 0.0,
-                            "penalty": 0
-                        },
-                        "sell_tax": {
-                            "value": 0.0,
-                            "penalty": 0
-                        }
-                    },
-                    "critical_flags": [
-                        "is_mintable"
-                    ],
-                    "security_score": 90.0,
-                    "method": "Preliminary GoPlus risk-flag penalty heuristic; not a security audit"
-                },
-                "news_sentiment": {
-                    "reason": "News sentiment data is unavailable"
-                }
-            },
-            "identified_risks": [
-                {
-                    "category": "security",
-                    "risk": "is_mintable",
-                    "details": {
-                        "source": "GoPlus critical flag"
-                    }
-                }
-            ],
-            "research_conclusion": "Provisional research score - additional data required before final evaluation",
-            "human_review_required": true
-        },
-        {
-            "name": "coco",
-            "symbol": "coco",
-            "coingecko_id": "coco-2",
-            "market_cap_rank": 206,
-            "market_cap": 131224026,
-            "current_price": 0.131224,
-            "total_volume": 19891.92,
-            "research_status": "partial",
-            "watchlist_status": "pending",
-            "score": 66.61,
-            "provisional_score": 66.61,
-            "coverage_adjusted_score": 39.97,
-            "score_type": "provisional",
-            "score_reliability": "moderate",
-            "score_warning": "Provisional score: some research categories are missing. Do not treat this as a complete project ranking.",
-            "is_final": false,
-            "coverage": 60.0,
-            "available_categories": [
-                "market_fundamentals",
-                "security",
-                "news_sentiment"
-            ],
-            "unavailable_categories": [
-                "development_activity",
-                "project_growth"
-            ],
-            "category_scores": {
-                "market_fundamentals": 49.87,
-                "development_activity": null,
-                "project_growth": null,
-                "security": 100.0,
-                "news_sentiment": 50.0
-            },
-            "source_status": {
-                "defillama": "unavailable",
-                "github": "unverified",
-                "token_contract": "available",
-                "goplus": "available",
-                "news": "available",
-                "market_data": "unavailable"
-            },
-            "missing_sources": [
-                "defillama",
-                "github",
-                "market_data"
-            ],
-            "market_data": {
-                "status": "unavailable",
-                "reason": "No active market asset found for CoinGecko ID",
-                "timeframe": "1h",
-                "latest_candle_price": null,
-                "previous_candle_price": null,
-                "price_change_pct": null,
-                "volume": null,
-                "latest_candle_timestamp": null,
-                "candle_age_minutes": null
-            },
-            "missing_categories": [
-                "development_activity",
-                "project_growth"
-            ],
-            "research_gaps": [
-                {
-                    "category": "development_activity",
-                    "reason": "GitHub repository is not verified and available"
-                },
-                {
-                    "category": "project_growth",
-                    "reason": "DeFiLlama data is unavailable"
-                }
-            ],
-            "evidence": {
-                "market_fundamentals": {
-                    "market_cap_rank": 206,
-                    "market_cap_usd": 131224026.0,
-                    "volume_24h_usd": 19891.92,
-                    "volume_to_market_cap_ratio": 0.0002,
-                    "rank_score": 73.68,
-                    "market_cap_score": 100,
-                    "liquidity_score": 0.3,
+                    "liquidity_score": 0.28,
                     "method": "Preliminary market fundamentals heuristic"
                 },
                 "development_activity": {
@@ -707,191 +830,183 @@
                     "method": "Preliminary GoPlus risk-flag penalty heuristic; not a security audit"
                 },
                 "news_sentiment": {
-                    "period_days": 7,
-                    "article_count": 20,
-                    "sentiment_counts": {
-                        "positive": 0,
-                        "negative": 0,
-                        "neutral": 20
-                    },
-                    "severity_counts": {
-                        "low": 20,
-                        "medium": 0,
-                        "high": 0,
-                        "critical": 0
-                    },
-                    "score": 50.0,
-                    "scoring_method": "Severity-weighted sentiment heuristic: positive=+1, neutral=0, negative=-1",
-                    "discovery_sources": [
-                        "Google News RSS"
-                    ],
-                    "articles": [
-                        {
-                            "title": "Why Coco Gauff did her talking about the WTA Finals hot mic on the court - The Athletic - The New York Times",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMingFBVV95cUxONE8tUjF0YUNEWG1xVklJUllJVzk3THhnMlRYU3Y4MW5nUUI4SDNPd281ekdIOEFESHJvbmtvSUpCUV9mZ2V1QlllZnVOZ2lhcXoteTN5a0tzcDZwWDNGNGdfdV84eXR3cmJNMV9tU0JkcDVnMHRiMGFLdjlxOTRCV2pBR2U5T25Xckc5ejhZc1dobk82Ukp3SVRoWnFxdw?oc=5",
-                            "published_at": "2026-11-15T08:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Fans react to Tennis Channel’s CoCo Vandeweghe’s erratic commentary at WTA Finals - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxPS1Vpbnl1Z1dnV0dleWl3eEZIWGMtY1NlbmtmdzNnNkFJVGIwd0FOSFNJUmhKaWdQVTc3WUhMTWdpU0ZYd1JHejdDbnN6b3RoWGJNTTRBWU1QaHhGY3lGckZaMy0wdExOZnJtWVRucGU3YldXakZIMnV0QjZDRnVJLUtWNjJLUQ?oc=5",
-                            "published_at": "2026-11-13T02:30:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Rivalry Rewind: The best of Coco Gauff vs. Linda Noskova - WTA Tennis",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQSThFWmxOY1VzSnhFQVp3Tnl4NUI0dGtBUGlEXzVoSVEyYXotblNBQ1d2YzZzdGdzanQxb1doSGpLd3FvRmFXcnZfaGlldU02U2s5dzBnNlIzQTNCa0NrME9fZXo5SU5DZlpSdHR1b1RlTUswUVNtY0VvdHJCMXZjcFFvMlBlX3FFSkdLck8zSmlsdHRFM29kbHdqNWw?oc=5",
-                            "published_at": "2026-11-16T08:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Fay Moreland Coco Obituary Nov 17, 2026 - Miguez Funeral Home",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMiY0FVX3lxTE5DWUNUbXdmNHY1R2x6aDZkdmdUMnh5Y2lESFh5NFhjV2Y0Tm04UUlqaFJlaGRFd1d3ak9BUmloNTMySWxyODNod3ZZS1lpMXNVdFJnN3FOREFGanlpUFRuMUtHQQ?oc=5",
-                            "published_at": "2026-11-17T08:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "What's New in CoCo Desktop 2.0: From Data Issue to Fix - Snowflake",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMiuwFBVV95cUxPc2hKRmtMWklQV2dfM0tsUTNUZmlhMFlhSkJLOTNQVzFkRWJwTHpEMVBvbklac2VXR2NBREtoNGZQVEpyenRScW9TX0h6NnUyTFNHaFJGUzRJOVlCd3RPTzVhaTRPSXZOUW5pNDV3SXF1U1luemlVRTJ0OW1CZnVFQ1IwQkVPY09TY0IxNndDUE9IN0g4YUs2N1dXSVNhR0RQczB6Q0VZaVA1SXQ3R05GQzVzQzNyUWktYWVn?oc=5",
-                            "published_at": "2026-11-18T00:37:04+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "WTA Finals 2026: Coco Gauff and Aryna Sabalenka set to shine - full schedule and how to watch as the season ends at Indian Wells - Olympics",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMikwFBVV95cUxQQlladnBRY0hReDBCSFBPOGxBUU1ubDA5RW53U1MtcFNqVlpzMXNZSTBFdFlKTFYzeUlleTQxMHVIc2FJTFAxYnN6VEF0b29xMTdyYnBET1UxYlFjdjAwOG1QVWxVaXQzN0owZ2pycmpxVEFtWmx5UlNmcmVvOHo0NmZRaUZKdk4xOWJPYzM3OEdNRDA?oc=5",
-                            "published_at": "2026-11-15T15:42:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "WTA Finals: Jessica Pegula saves match point to beat Linda Noskova, Coco Gauff out - BBC",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMiZkFVX3lxTFBVejBPZHIxVnFzYmVHcTlBX3ZjQ3pEVGRtRGtKLWk3c1czVjhHOFBUU182SUkwYUcwX3h4NU1DZFMzVFNZYllxR0QzQVk1WGNzcHRDQlhsNFRMS2FhS0tTcno1YU5DUQ?oc=5",
-                            "published_at": "2026-11-12T22:27:18+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "ARTnews Awards 2026 Emerging Artist of the Year: Coco Klockner - ARTnews.com",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxPM2txRWFZNjdGbFpVR19ybUZ0STRNZUZPZkVwd19TYTlIempSVGpBV3hOTmRhT2hDOU4zSlZvSFB6d2RjQmtlcUlfM0o1MkxNQ2diZUJEU3gycTdlZy0xRTFQX09VanRmZTYwenZmR2JBT3VyUk9sN0ZmalpPalhuVWQ3ck1DSnFjUmtLUjE0UWh2bnhkaXJwbHQ0TS15UjRiTHdvWQ?oc=5",
-                            "published_at": "2026-11-14T22:50:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Camellia Petal Blight | HOrT COCO-UC Master Gardener Program of Contra Costa - UC Agriculture and Natural Resources",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMipAFBVV95cUxNZHRIRThVc0hDT1dpbXlGQzFXTGZUZW95QnNha1dvOGpNeG5WRlRMLUN2bFU3MWlsMVRYSnJLYmRtRTBZMVVwWlRVUGxFX01GSk1oR1RkVk5nR3gxaTQxT2VHbXhDVy1wU2dlWlhVcHIwTGVVdU1OR2UydnFWLVloeUpBcVE1NWIxVXVoc19NSVNENHZaQXFOMmtaR01TZ0hTczFuRA?oc=5",
-                            "published_at": "2026-11-17T02:45:58+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Kaua‘i’s Mayor-Elect: ‘I Don’t Want To See Coco Palms Rebuilt’ - Honolulu Civil Beat",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMilgFBVV95cUxPRFZ1S3lqUEtsR3Vuc0s1ZEhCM1FRYnVJZnJ5WXhUSFFRZTVaOHZBdy0zZkY1MnVKRzNQRUhCdGNHLTdSWGU4SFZjQ2FMZGtmV0lCQU9lNUdTOTFjUVFrUEh5dGFkdURUVzlQZUVjYi1FTTZUY000cy1BM01sbmRpMVd6amNENE1Ua3RWRGM3Z2Rya2I2YXc?oc=5",
-                            "published_at": "2026-11-16T16:01:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "They’re crazy about Coco - 501 LIFE Magazine",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMiW0FVX3lxTFBZcUVuVmJSR0lrVVkydzJzWVlHNTVQNHQzVktKTTNrSEF2eW1PSFBvV2RPYlRnRWJPa2ZYNVc4TC1YMFZwSnd1TlFKTTdBNDNTZ2lMSndJX0t2STg?oc=5",
-                            "published_at": "2026-11-16T04:01:59+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff Clears The Air About ‘Stupid’ WTA Finals Rules Complaint After Backlash - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxPMmZXXzY5bWRnNmN1TTFDa1AzdERyT3NlY2h3MVUtZWF4bjA2NnJHaDZDcEJwQUozNVN3UVJiQzlEZlV2eTJEM1VTOVNEajVlNjZVM091dk1wb0NhOUQ4eVFXTmt0MDFPQURRUlVZZmQtRGV2eTN6cjA3bnV3NVIySUl0QQ?oc=5",
-                            "published_at": "2026-11-13T09:18:33+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Rivalry Rewind: The best of Coco Gauff vs. Marta Kostyuk - WTA Tennis",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMinAFBVV95cUxQUnFCTV9hUUVtQ1lpcFJzTTZrNmQzY1FRbXBCRTk3bFZ2dFZ0bHhGNGtPOEZqeExpbXN6MVktM0dtZXhwV1ZObDIxbGZFUGZhMERGUV9UbW9sc1J2TGhIVFpKUUtuX3pLUy1yWmJXRjZpRVR0S1JxbEtnYlV6MjMzWDBFelNpLUx5UG0xNWNLMXdRNHdYaUdHd20zQkI?oc=5",
-                            "published_at": "2026-11-16T08:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff clarifies her recent comments which got misunderstood, ‘Can I clear that up?’ - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxNRFJTWWQxOHJOTWdxT0JSUTV5SHo1bXc4Q2c5bkZZd3BhYk1ZRjRPQUMtLWxabllwYllTeVNVVnVGbkdFWERKMmI5ck9ZbEFpRHhiZFdaTlI1OWFfS1VERTdraHFwcFU0eEk1ejhRQmxsT0dnRFlEcWdIT2RWTXBCaVZzVk1CN00?oc=5",
-                            "published_at": "2026-11-13T11:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff posts message on social media after being eliminated from the WTA Finals - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMihwFBVV95cUxPX0NfaXZBUk9zVkxjdUh4LUk5UDhiXzVaZkxpVnpIcElYQUFxX0Y3ZVFMcUZ0M2xhQ1htSDNoYVoweXA3QUwwdFBjQ3o2TmtscDc4cV9FeHdFMW5mN2dSQWt5NWRWV09BVjhJdzRTdlZNNXUyQjJmVmdKT0ZqODlFSy1NbEhnQVE?oc=5",
-                            "published_at": "2026-11-13T10:00:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff Reveals Plans That Make Her Happy She’s Out at WTA Finals - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMigwFBVV95cUxNWFVGSW1nRXkyZVg5N1FoSjlqTVhOc1dxQ2M5ZzFENlhyLS1GckdyNDVCNFpIQktnUTJtbFUwRDRFNFhoUE5LRUF0ejhJamV2QThGREVUbXdocnFfVG5tbVZHU1RUNU9TbDV0WHZWVi11VnpqZEhVcmNCcmNhc3MwQTRaNA?oc=5",
-                            "published_at": "2026-11-13T19:10:42+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff Gives Emotional Statement After ‘Bittersweet’ Ending To WTA Finals 2026 - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMijgFBVV95cUxNTlBSRDNYcWFiOWdUYlJwUUsybDlKbmVmVjREVWpMekZJWW95VVVCb1NwbUlFU2gtYVZHakxyN1ptWFFPQzhDbldHVkwzel8zN3pxV01scWVhTUEzTDdyNm1wdnNORHFfZVEzcTNQSFRhXzRUMXlzczdDOXdmU0gxWXNBVXNpRlFFSVJlMFhB?oc=5",
-                            "published_at": "2026-11-13T11:56:52+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Can Coco Gauff Still Qualify for the Semis of WTA Finals? Qualification Scenarios Explained - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMihgFBVV95cUxQMjNQczJqeF9CN1p1eUljNzBIZ2RlbEhubGRsa3VQRWhXc0s1bFJSMERvOWZUYWVBMDB6cDdkNjl6eTZOU0M2cTl2bU9VVzd2UDhFMVdzY0oyc19QZ2tOU3d6eEY3MUlIR0thX0xnN1NhQ0d4UEp4dkp6NkE5ZGZSSmRHTzMzdw?oc=5",
-                            "published_at": "2026-11-12T22:15:13+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "What Happens If Coco Gauff Wins or Loses vs. Marta Kostyuk? WTA Finals Knockout Qualification Explained - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMihAFBVV95cUxQVVBJbndkYnVqSG8yUmpPLU9QVE8yX29VVDlacmE2RWRMd0J2clVORmNKTDlFcG1YU2pEd3pvVXo1NDA2VTNsYUM3LWJXVDhiNmFsSVJwQlY3Mk9ZQkl1RzN2QmF1Mm5jaWNtNTRSbFNmUEJ2US1GbFRWSjk5anFIOUxsT04?oc=5",
-                            "published_at": "2026-11-12T19:45:00+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        },
-                        {
-                            "title": "Coco Gauff Turns WTA Finals Heartbreak Into Hometown Billie Jean King Cup Opportunity - Yahoo Sports",
-                            "source": "google_news_coco_2",
-                            "url": "https://news.google.com/rss/articles/CBMiggFBVV95cUxPSVkzVVNlbnVKZFE0S1BSVDRSTkdaQnVINGl2RDg3SlJVLV80OVNuYlBzUDJKZmVpNU5qLURBQmVNc1h3bmE2NXlGUHJDTDdMRFlOR0t0TUxya0pJM2swc1A5QjdyUGlmWGQ3TjNkelRjbWkyVGVtQ1V2M1hIWEoyNW5B?oc=5",
-                            "published_at": "2026-11-13T16:06:39+00:00",
-                            "sentiment": "neutral",
-                            "severity": "low"
-                        }
-                    ],
-                    "evidence_note": "Combined from returned article evidence. Article evidence is limited to the first 20 records per source.",
-                    "method": "Matched article sentiment score"
+                    "reason": "News sentiment data is unavailable"
                 }
             },
             "identified_risks": [],
+            "research_conclusion": "Provisional research score - additional data required before final evaluation",
+            "human_review_required": true
+        },
+        {
+            "name": "Quack AI",
+            "symbol": "q",
+            "coingecko_id": "quack-ai",
+            "market_cap_rank": 205,
+            "market_cap": 123924217,
+            "current_price": 0.02511328,
+            "total_volume": 3850482,
+            "research_status": "partial",
+            "watchlist_status": "pending",
+            "score": 83.19,
+            "provisional_score": 83.19,
+            "coverage_adjusted_score": 37.44,
+            "score_type": "provisional",
+            "score_reliability": "low",
+            "score_warning": "Very limited research coverage. The provisional score is based on a small subset of categories and must not be used to rank or approve this project.",
+            "is_final": false,
+            "coverage": 45.0,
+            "available_categories": [
+                "market_fundamentals",
+                "security"
+            ],
+            "unavailable_categories": [
+                "development_activity",
+                "project_growth",
+                "news_sentiment"
+            ],
+            "category_scores": {
+                "market_fundamentals": 77.75,
+                "development_activity": null,
+                "project_growth": null,
+                "security": 90.0,
+                "news_sentiment": null
+            },
+            "source_status": {
+                "defillama": "unavailable",
+                "github": "unverified",
+                "token_contract": "available",
+                "goplus": "available",
+                "news": "unavailable",
+                "market_data": "unavailable"
+            },
+            "missing_sources": [
+                "defillama",
+                "github",
+                "news",
+                "market_data"
+            ],
+            "market_data": {
+                "status": "unavailable",
+                "reason": "No active market asset found for CoinGecko ID",
+                "timeframe": "1h",
+                "latest_candle_price": null,
+                "previous_candle_price": null,
+                "price_change_pct": null,
+                "volume": null,
+                "latest_candle_timestamp": null,
+                "candle_age_minutes": null
+            },
+            "missing_categories": [
+                "development_activity",
+                "project_growth",
+                "news_sentiment"
+            ],
+            "research_gaps": [
+                {
+                    "category": "development_activity",
+                    "reason": "GitHub repository is not verified and available"
+                },
+                {
+                    "category": "project_growth",
+                    "reason": "DeFiLlama data is unavailable"
+                },
+                {
+                    "category": "news_sentiment",
+                    "reason": "News sentiment data is unavailable"
+                }
+            ],
+            "evidence": {
+                "market_fundamentals": {
+                    "market_cap_rank": 205,
+                    "market_cap_usd": 123924217.0,
+                    "volume_24h_usd": 3850482.0,
+                    "volume_to_market_cap_ratio": 0.0311,
+                    "rank_score": 73.93,
+                    "market_cap_score": 100,
+                    "liquidity_score": 62.14,
+                    "method": "Preliminary market fundamentals heuristic"
+                },
+                "development_activity": {
+                    "reason": "GitHub repository is not verified and available",
+                    "repository_status": "unverified",
+                    "matched_repository": null
+                },
+                "project_growth": {
+                    "reason": "DeFiLlama data is unavailable"
+                },
+                "security": {
+                    "evaluated_checks": 10,
+                    "checks": {
+                        "is_honeypot": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "hidden_owner": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "selfdestruct": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "external_call": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "owner_change_balance": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "is_blacklisted": {
+                            "value": false,
+                            "risk_detected": false,
+                            "penalty": 0
+                        },
+                        "is_mintable": {
+                            "value": true,
+                            "risk_detected": true,
+                            "penalty": 10
+                        },
+                        "is_open_source": {
+                            "value": true,
+                            "risk_detected": false,
+                            "penalty": 0
+                        }
+                    },
+                    "tax_results": {
+                        "buy_tax": {
+                            "value": 0.0,
+                            "penalty": 0
+                        },
+                        "sell_tax": {
+                            "value": 0.0,
+                            "penalty": 0
+                        }
+                    },
+                    "critical_flags": [
+                        "is_mintable"
+                    ],
+                    "security_score": 90.0,
+                    "method": "Preliminary GoPlus risk-flag penalty heuristic; not a security audit"
+                },
+                "news_sentiment": {
+                    "reason": "News sentiment data is unavailable"
+                }
+            },
+            "identified_risks": [
+                {
+                    "category": "security",
+                    "risk": "is_mintable",
+                    "details": {
+                        "source": "GoPlus critical flag"
+                    }
+                }
+            ],
             "research_conclusion": "Provisional research score - additional data required before final evaluation",
             "human_review_required": true
         }

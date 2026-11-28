@@ -1,0 +1,2538 @@
+
+
+========== FILE: app\main.py ==========
+
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.routes.auth import router as auth_router
+from app.api.routes.proposals import router as proposals_router
+from app.core.config import settings
+
+
+app = FastAPI(
+    title=settings.app_name,
+    debug=settings.debug,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(
+    auth_router,
+    prefix="/api/v1/auth",
+    tags=["Authentication"],
+)
+
+app.include_router(
+    proposals_router,
+    prefix="/api/v1/proposals",
+    tags=["Trade Proposals"],
+)
+
+
+@app.get("/health")
+def health_check() -> dict:
+    return {
+        "status": "healthy",
+        "application": settings.app_name,
+    }
+
+
+========== FILE: app\api\dependencies.py ==========
+
+
+from collections.abc import Callable
+from uuid import UUID
+
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.models.user import User, UserRole
+
+
+bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_current_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
+) -> User:
+    unauthorized = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid or expired authentication token",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    if credentials is None:
+        raise unauthorized
+
+    try:
+        payload = jwt.decode(
+            credentials.credentials,
+            settings.jwt_secret_key.get_secret_value(),
+            algorithms=[settings.jwt_algorithm],
+            options={"require": ["sub", "exp"]},
+        )
+
+        user_id = UUID(payload["sub"])
+
+    except (jwt.InvalidTokenError, KeyError, ValueError, TypeError):
+        raise unauthorized
+
+    user = db.get(User, user_id)
+
+    if user is None or not user.is_active:
+        raise unauthorized
+
+    return user
+
+
+def require_roles(*allowed_roles: UserRole) -> Callable:
+    def role_checker(
+        current_user: User = Depends(get_current_user),
+    ) -> User:
+        if current_user.role not in allowed_roles:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have permission to perform this action",
+            )
+
+        return current_user
+
+    return role_checker
+
+
+========== FILE: app\api\routes\proposals.py ==========
+
+
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.agents.risk.risk_service import RiskService
+from app.agents.risk.schemas import RiskAssessmentResult
+from app.agents.strategy.schemas import StrategySignal
+from app.api.dependencies import get_current_user, require_roles
+from app.core.database import get_db
+from app.execution.order_manager import OrderManager
+from app.models.order import Order
+from app.models.trade_proposal import TradeProposalRecord
+from app.models.user import User, UserRole
+
+
+router = APIRouter()
+
+
+class ApprovalDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    note: str | None = Field(default=None, max_length=1000)
+
+
+class ApprovalDecisionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    proposal_id: str
+    symbol: str
+    decision: str
+    approval_status: str
+    risk_validation_status: str
+    approved_by: str | None
+    approved_at: datetime | None
+    rejected_by: str | None
+    rejected_at: datetime | None
+    approval_note: str | None
+
+
+class PendingProposalResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    proposal_id: str
+    symbol: str
+    timeframe: str
+    decision: str
+    entry_price: float | None
+    stop_loss: float | None
+    take_profit: float | None
+    strategy_id: str | None
+    agreement_score: float
+    supporting_agents: list
+    conflicting_agents: list
+    reasons: list
+    risks: list
+    human_approval_required: bool
+    approval_status: str
+    risk_validation_status: str
+    risk_assessment: dict | None
+    execution_status: str
+    proposal_created_at: datetime
+    expires_at: datetime
+
+
+def expire_old_proposals(db: Session) -> None:
+    now = datetime.now(timezone.utc)
+
+    db.execute(
+        update(TradeProposalRecord)
+        .where(
+            TradeProposalRecord.approval_status == "pending",
+            TradeProposalRecord.expires_at <= now,
+        )
+        .values(approval_status="expired")
+    )
+
+    db.commit()
+
+
+def get_pending_proposal(
+    db: Session,
+    proposal_id: str,
+) -> TradeProposalRecord:
+    proposal = db.execute(
+        select(TradeProposalRecord)
+        .where(TradeProposalRecord.proposal_id == proposal_id)
+        .with_for_update()
+    ).scalar_one_or_none()
+
+    if proposal is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Trade proposal not found",
+        )
+
+    if proposal.approval_status != "pending":
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This proposal already has a human decision",
+        )
+
+    if not proposal.human_approval_required:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This proposal is not configured for human approval",
+        )
+
+    now = datetime.now(timezone.utc)
+
+    if proposal.expires_at <= now:
+        proposal.approval_status = "expired"
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_410_GONE,
+            detail="This proposal has expired and cannot be approved",
+        )
+
+    return proposal
+
+
+def save_decision(
+    db: Session,
+    proposal: TradeProposalRecord,
+) -> None:
+    try:
+        db.commit()
+        db.refresh(proposal)
+    except Exception:
+        db.rollback()
+        raise
+
+
+@router.get(
+    "/pending",
+    response_model=list[PendingProposalResponse],
+)
+def get_pending_proposals(
+    limit: int = Query(default=50, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> list[PendingProposalResponse]:
+    expire_old_proposals(db)
+
+    proposals = db.execute(
+        select(TradeProposalRecord)
+        .where(
+            TradeProposalRecord.approval_status == "pending",
+            TradeProposalRecord.human_approval_required.is_(True),
+            TradeProposalRecord.execution_status == "pending",
+        )
+        .order_by(TradeProposalRecord.proposal_created_at.desc())
+        .limit(limit)
+    ).scalars().all()
+
+    return [
+        PendingProposalResponse.model_validate(proposal)
+        for proposal in proposals
+    ]
+
+
+@router.post(
+    "/{proposal_id}/approve",
+    response_model=ApprovalDecisionResponse,
+)
+def approve_proposal(
+    proposal_id: str,
+    request: ApprovalDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN, UserRole.OPERATOR)
+    ),
+) -> ApprovalDecisionResponse:
+    proposal = get_pending_proposal(db, proposal_id)
+
+    try:
+        if proposal.decision not in ("BUY", "SELL"):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Only BUY and SELL proposals can be approved",
+            )
+
+        if proposal.execution_status != "pending":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Proposal is not awaiting execution",
+            )
+
+        existing_order = db.execute(
+            select(Order).where(
+                Order.trade_proposal_id == proposal.proposal_id
+            )
+        ).scalar_one_or_none()
+
+        if existing_order is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="An order already exists for this proposal",
+            )
+
+        if not isinstance(proposal.evidence, dict):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Proposal strategy evidence is missing",
+            )
+
+        strategy_data = proposal.evidence.get("strategy")
+
+        if not isinstance(strategy_data, dict):
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Saved strategy signal is missing",
+            )
+
+        signal = StrategySignal.model_validate(strategy_data)
+
+        risk_service = RiskService(session=db)
+
+        risk_result = risk_service.assess_proposal(
+            proposal_id=proposal.proposal_id,
+            exchange_account_id=proposal.exchange_account_id,
+        )
+
+        if risk_result.assessment.status != "approved":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "message": "Fresh risk assessment rejected this proposal",
+                    "reasons": risk_result.assessment.reasons,
+                },
+            )
+
+        risk_assessment = RiskAssessmentResult.model_validate(
+            proposal.risk_assessment
+        )
+
+        if risk_assessment.status != "approved":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Persisted risk assessment is not approved",
+            )
+
+        proposal.approval_status = "approved"
+        proposal.approved_by = current_user.id
+        proposal.approved_at = datetime.now(timezone.utc)
+        proposal.approval_note = request.note
+        proposal.execution_status = "executed"
+        proposal.executed_at = datetime.now(timezone.utc)
+
+        order_manager = OrderManager(
+            session=db,
+            exchange_account_id=proposal.exchange_account_id,
+        )
+
+        order_manager.process_signal(
+            signal=signal,
+            proposal=proposal,
+            risk_assessment=risk_assessment,
+        )
+
+        db.refresh(proposal)
+
+        return ApprovalDecisionResponse.model_validate(proposal)
+
+    except HTTPException:
+        db.rollback()
+        raise
+
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=str(exc),
+        ) from exc
+
+    except PermissionError as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        ) from exc
+
+    except Exception as exc:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Paper execution failed. No successful approval was recorded.",
+        ) from exc
+
+
+@router.post(
+    "/{proposal_id}/reject",
+    response_model=ApprovalDecisionResponse,
+)
+def reject_proposal(
+    proposal_id: str,
+    request: ApprovalDecisionRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(
+        require_roles(UserRole.ADMIN, UserRole.OPERATOR)
+    ),
+) -> ApprovalDecisionResponse:
+    proposal = get_pending_proposal(db, proposal_id)
+
+    proposal.approval_status = "rejected"
+    proposal.rejected_by = current_user.id
+    proposal.rejected_at = datetime.now(timezone.utc)
+    proposal.approval_note = request.note
+
+    save_decision(db, proposal)
+
+    return ApprovalDecisionResponse.model_validate(proposal)
+
+
+@router.get(
+    "/{proposal_id}",
+    response_model=ApprovalDecisionResponse,
+)
+def get_proposal_decision(
+    proposal_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> ApprovalDecisionResponse:
+    proposal = db.execute(
+        select(TradeProposalRecord).where(
+            TradeProposalRecord.proposal_id == proposal_id
+        )
+    ).scalar_one_or_none()
+
+    if proposal is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Trade proposal not found",
+        )
+
+    return ApprovalDecisionResponse.model_validate(proposal)
+
+
+========== FILE: app\agents\head_of_desk\proposal_repository.py ==========
+
+
+from datetime import timedelta, timezone
+from decimal import Decimal
+from uuid import UUID
+
+from fastapi.encoders import jsonable_encoder
+from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.agents.head_of_desk.schemas import TradeProposal
+from app.models.exchange_account import ExchangeAccount
+from app.models.trade_proposal import TradeProposalRecord
+
+
+PROPOSAL_EXPIRY_MINUTES = 30
+
+
+class ProposalPersistenceError(Exception):
+    pass
+
+
+def persist_trade_proposal(
+    session: Session,
+    proposal: TradeProposal,
+    exchange_account_id: UUID,
+) -> TradeProposalRecord:
+    account = session.execute(
+        select(ExchangeAccount).where(
+            ExchangeAccount.id == exchange_account_id,
+            ExchangeAccount.is_active.is_(True),
+            ExchangeAccount.environment == "paper",
+        )
+    ).scalar_one_or_none()
+
+    if account is None:
+        raise ProposalPersistenceError(
+            "An active paper exchange account is required"
+        )
+
+    existing = session.execute(
+        select(TradeProposalRecord).where(
+            TradeProposalRecord.proposal_id == proposal.proposal_id
+        )
+    ).scalar_one_or_none()
+
+    if existing is not None:
+        raise ProposalPersistenceError(
+            f"Proposal {proposal.proposal_id} already exists"
+        )
+
+    created_at = proposal.created_at
+
+    if created_at.tzinfo is None:
+        created_at = created_at.replace(tzinfo=timezone.utc)
+
+    expires_at = created_at + timedelta(
+        minutes=PROPOSAL_EXPIRY_MINUTES
+    )
+
+    record = TradeProposalRecord(
+        proposal_id=proposal.proposal_id,
+        exchange_account_id=exchange_account_id,
+        symbol=proposal.symbol,
+        timeframe=proposal.timeframe,
+        decision=proposal.decision,
+        entry_price=(
+            Decimal(str(proposal.entry_price))
+            if proposal.entry_price is not None
+            else None
+        ),
+        stop_loss=(
+            Decimal(str(proposal.stop_loss))
+            if proposal.stop_loss is not None
+            else None
+        ),
+        take_profit=(
+            Decimal(str(proposal.take_profit))
+            if proposal.take_profit is not None
+            else None
+        ),
+        strategy_id=proposal.strategy_id,
+        agreement_score=Decimal(str(proposal.agreement_score)),
+        supporting_agents=jsonable_encoder(proposal.supporting_agents),
+        conflicting_agents=jsonable_encoder(proposal.conflicting_agents),
+        reasons=jsonable_encoder(proposal.reasons),
+        risks=jsonable_encoder(proposal.risks),
+        evidence=jsonable_encoder(proposal.evidence),
+        human_approval_required=True,
+        approval_status="pending",
+        risk_validation_status="pending",
+        risk_assessment=None,
+        risk_assessed_at=None,
+        approved_by=None,
+        approved_at=None,
+        rejected_by=None,
+        rejected_at=None,
+        approval_note=None,
+        execution_status="pending",
+        executed_at=None,
+        proposal_created_at=created_at,
+        expires_at=expires_at,
+    )
+
+    try:
+        session.add(record)
+        session.commit()
+        session.refresh(record)
+
+    except IntegrityError as exc:
+        session.rollback()
+        raise ProposalPersistenceError(
+            "Proposal could not be saved because its ID already exists "
+            "or a database constraint was violated"
+        ) from exc
+
+    except Exception:
+        session.rollback()
+        raise
+
+    return record
+
+
+========== FILE: app\agents\head_of_desk\orchestrator.py ==========
+
+
+import asyncio
+import inspect
+import logging
+from datetime import datetime, timezone
+from typing import Any, Callable
+from uuid import uuid4
+
+from app.agents.head_of_desk.agreement import evaluate_agreement
+from app.agents.head_of_desk.schemas import (
+    AgentAgreement,
+    HeadOfDeskInput,
+    HeadOfDeskResult,
+    ReportValidationResult,
+    TradeProposal,
+)
+from app.agents.head_of_desk.validator import validate_reports
+
+
+logger = logging.getLogger(__name__)
+
+
+class HeadOfDeskOrchestrator:
+
+    def __init__(
+        self,
+        exchange: Any,
+        strategy_engine: Any,
+        strategy_id: str,
+        technical_runner: Callable,
+        news_runner: Callable,
+        research_runner: Callable,
+        research_max_candidates: int = 5,
+    ):
+        if exchange is None:
+            raise ValueError("Exchange dependency is required")
+
+        if strategy_engine is None:
+            raise ValueError("Strategy engine is required")
+
+        if not strategy_id:
+            raise ValueError("Strategy ID is required")
+
+        self.exchange = exchange
+        self.strategy_engine = strategy_engine
+        self.strategy_id = strategy_id
+        self.technical_runner = technical_runner
+        self.news_runner = news_runner
+        self.research_runner = research_runner
+        self.research_max_candidates = research_max_candidates
+
+    async def _run_agent(
+        self,
+        runner: Callable,
+        **kwargs,
+    ) -> Any:
+        result = runner(**kwargs)
+
+        if inspect.isawaitable(result):
+            return await result
+
+        return result
+
+    async def _collect_reports(
+        self,
+        symbol: str,
+        timeframe: str,
+        candles: list[dict],
+    ) -> dict:
+        tasks = {
+            "technical": self._run_agent(
+                self.technical_runner,
+                exchange=self.exchange,
+                symbol=symbol,
+                timeframe=timeframe,
+            ),
+            "news": self._run_agent(
+                self.news_runner,
+            ),
+            "research": self._run_agent(
+                self.research_runner,
+                max_candidates=self.research_max_candidates,
+            ),
+        }
+
+        names = list(tasks.keys())
+
+        results = await asyncio.gather(
+            *tasks.values(),
+            return_exceptions=True,
+        )
+
+        reports = {}
+
+        for name, result in zip(names, results):
+            if isinstance(result, BaseException):
+                logger.error(
+                    "Head of Desk failed to collect %s report: %s",
+                    name,
+                    result,
+                    exc_info=(
+                        type(result),
+                        result,
+                        result.__traceback__,
+                    ),
+                )
+                reports[name] = None
+            elif isinstance(result, dict):
+                reports[name] = result
+            else:
+                logger.warning(
+                    "Head of Desk received an invalid %s report type: %s",
+                    name,
+                    type(result).__name__,
+                )
+                reports[name] = None
+
+        try:
+            strategy_signal = self.strategy_engine.evaluate(
+                strategy_id=self.strategy_id,
+                symbol=symbol,
+                candles=candles,
+            )
+
+            if hasattr(strategy_signal, "model_dump"):
+                strategy_signal = strategy_signal.model_dump(
+                    mode="json"
+                )
+
+            if not isinstance(strategy_signal, dict):
+                raise TypeError(
+                    "Strategy engine did not return a dictionary "
+                    "or Pydantic model"
+                )
+
+            reports["strategy"] = strategy_signal
+
+        except Exception:
+            logger.exception(
+                "Head of Desk failed to collect strategy signal"
+            )
+            reports["strategy"] = None
+
+        return reports
+
+    def _create_validation_input(
+        self,
+        symbol: str,
+        timeframe: str,
+        reports: dict,
+    ) -> HeadOfDeskInput:
+        technical_report = reports.get("technical")
+        news_report = reports.get("news")
+        research_report = reports.get("research")
+        strategy_signal = reports.get("strategy")
+
+        if not isinstance(technical_report, dict):
+            technical_report = {}
+
+        if not isinstance(news_report, dict):
+            news_report = {}
+
+        if not isinstance(research_report, dict):
+            research_report = {}
+
+        if not isinstance(strategy_signal, dict):
+            strategy_signal = {}
+
+        strategy_for_validation = dict(strategy_signal)
+
+        if (
+            "entry_price" not in strategy_for_validation
+            and "entry" in strategy_for_validation
+        ):
+            strategy_for_validation["entry_price"] = (
+                strategy_for_validation["entry"]
+            )
+
+        return HeadOfDeskInput(
+            symbol=symbol,
+            timeframe=timeframe,
+            technical_report=technical_report,
+            news_report=news_report,
+            research_report=research_report,
+            strategy_signal=strategy_for_validation,
+        )
+
+    def _create_failure_result(
+        self,
+        symbol: str,
+        timeframe: str,
+        message: str,
+        validation_results: list[ReportValidationResult] | None = None,
+    ) -> HeadOfDeskResult:
+        return HeadOfDeskResult(
+            status="rejected",
+            symbol=symbol,
+            timeframe=timeframe,
+            report_validation=validation_results or [],
+            reasons=[message],
+        )
+
+    def _create_hold_result(
+        self,
+        symbol: str,
+        timeframe: str,
+        agreement: AgentAgreement,
+        validation_results: list[ReportValidationResult],
+    ) -> HeadOfDeskResult:
+        return HeadOfDeskResult(
+            status="hold",
+            symbol=symbol,
+            timeframe=timeframe,
+            agreement=agreement,
+            report_validation=validation_results,
+            reasons=agreement.reasons,
+        )
+
+    def _create_proposal(
+        self,
+        symbol: str,
+        timeframe: str,
+        strategy_signal: dict,
+        agreement: AgentAgreement,
+        reports: dict,
+    ) -> TradeProposal | None:
+        if agreement.decision not in {"BUY", "SELL"}:
+            return None
+
+        entry = strategy_signal.get(
+            "entry_price",
+            strategy_signal.get("entry"),
+        )
+
+        stop_loss = strategy_signal.get("stop_loss")
+        take_profit = strategy_signal.get("take_profit")
+
+        if (
+            entry is None
+            or stop_loss is None
+            or take_profit is None
+        ):
+            return None
+
+        try:
+            return TradeProposal(
+                proposal_id=str(uuid4()),
+                symbol=symbol,
+                timeframe=timeframe,
+                decision=agreement.decision,
+                entry_price=float(entry),
+                stop_loss=float(stop_loss),
+                take_profit=float(take_profit),
+                strategy_id=strategy_signal.get(
+                    "strategy_id",
+                    self.strategy_id,
+                ),
+                agreement_score=agreement.agreement_score,
+                supporting_agents=agreement.supporting_agents,
+                conflicting_agents=agreement.conflicting_agents,
+                reasons=agreement.reasons,
+                risks=agreement.risks,
+                evidence={
+                    "technical": reports["technical"],
+                    "news": reports["news"],
+                    "research": reports["research"],
+                    "strategy": strategy_signal,
+                },
+                risk_validation_status="pending",
+                human_approval_required=True,
+                approval_status="pending",
+            )
+        except (ValueError, TypeError) as exc:
+            logger.warning(
+                "Trade proposal could not be created: %s",
+                exc,
+            )
+            return None
+
+    async def run(
+        self,
+        symbol: str,
+        timeframe: str,
+        candles: list[dict],
+    ) -> HeadOfDeskResult:
+        if not isinstance(symbol, str) or not symbol.strip():
+            raise ValueError("Symbol cannot be empty")
+
+        if not isinstance(timeframe, str) or not timeframe.strip():
+            raise ValueError("Timeframe cannot be empty")
+
+        symbol = symbol.strip().upper()
+        timeframe = timeframe.strip()
+
+        if not isinstance(candles, list) or not candles:
+            return self._create_failure_result(
+                symbol,
+                timeframe,
+                "No candles supplied to Head of Desk",
+            )
+
+        reports = await self._collect_reports(
+            symbol=symbol,
+            timeframe=timeframe,
+            candles=candles,
+        )
+
+        try:
+            validation_input = self._create_validation_input(
+                symbol=symbol,
+                timeframe=timeframe,
+                reports=reports,
+            )
+
+            validation_results = validate_reports(validation_input)
+
+        except Exception:
+            logger.exception(
+                "Head of Desk report validation failed"
+            )
+
+            return self._create_failure_result(
+                symbol,
+                timeframe,
+                "Report validation could not be completed",
+            )
+
+        invalid_reports = [
+            result
+            for result in validation_results
+            if not result.is_valid
+        ]
+
+        if invalid_reports:
+            reasons = [
+                f"{result.agent}: {', '.join(result.errors)}"
+                for result in invalid_reports
+            ]
+
+            return self._create_failure_result(
+                symbol,
+                timeframe,
+                "Required agent reports failed validation",
+                validation_results,
+            ).model_copy(
+                update={"reasons": reasons}
+            )
+
+        agreement = evaluate_agreement(
+            technical_report=reports["technical"],
+            news_report=reports["news"],
+            research_report=reports["research"],
+            strategy_signal=reports["strategy"],
+            symbol=symbol,
+        )
+
+        if agreement.decision == "HOLD":
+            return self._create_hold_result(
+                symbol,
+                timeframe,
+                agreement,
+                validation_results,
+            )
+
+        proposal = self._create_proposal(
+            symbol=symbol,
+            timeframe=timeframe,
+            strategy_signal=reports["strategy"],
+            agreement=agreement,
+            reports=reports,
+        )
+
+        if proposal is None:
+            return self._create_hold_result(
+                symbol,
+                timeframe,
+                AgentAgreement(
+                    decision="HOLD",
+                    agreement_score=agreement.agreement_score,
+                    supporting_agents=agreement.supporting_agents,
+                    conflicting_agents=agreement.conflicting_agents,
+                    reasons=agreement.reasons + [
+                        "A complete trade proposal could not be created"
+                    ],
+                    risks=agreement.risks,
+                ),
+                validation_results,
+            )
+
+        return HeadOfDeskResult(
+            status="proposal_ready",
+            symbol=symbol,
+            timeframe=timeframe,
+            proposal=proposal,
+            agreement=agreement,
+            report_validation=validation_results,
+            reasons=[
+                "Trade proposal generated",
+                "Risk validation is pending",
+                "Human approval is required",
+                "No order has been executed",
+            ],
+            generated_at=datetime.now(timezone.utc),
+        )
+
+
+========== FILE: app\agents\news_sentiment\pipeline.py ==========
+
+
+import logging
+
+from app.agents.news_sentiment.classifier import classify_news
+from app.agents.news_sentiment.deduplicator import deduplicate_articles
+from app.agents.news_sentiment.fear_greed_collector import (
+    collect_fear_greed,
+)
+from app.agents.news_sentiment.market_context import (
+    get_market_context,
+)
+from app.agents.news_sentiment.repository import (
+    get_active_news_assets,
+    save_analyzed_articles,
+)
+from app.core.database import SessionLocal
+from app.integrations.news.rss_client import RSSNewsClient
+
+logger = logging.getLogger(__name__)
+
+NEWS_MARKET_TIMEFRAME = "1h"
+
+
+def attach_market_context(
+    db,
+    analysis: dict,
+    context_cache: dict,
+) -> dict:
+    affected_coins = analysis.get("affected_coins", [])
+    market_contexts = []
+
+    for coin in affected_coins:
+        symbol = coin.get("symbol")
+
+        if not symbol:
+            continue
+
+        symbol = symbol.strip().upper()
+        name = coin.get("name")
+
+        cache_key = (symbol, name)
+
+        if cache_key not in context_cache:
+            try:
+                context_cache[cache_key] = get_market_context(
+                    db=db,
+                    symbol=symbol,
+                    timeframe=NEWS_MARKET_TIMEFRAME,
+                    asset_name=name,
+                )
+            except Exception:
+                logger.exception(
+                    "Failed to retrieve market context for %s",
+                    symbol,
+                )
+
+                context_cache[cache_key] = {
+                    "status": "failed",
+                    "symbol": symbol,
+                    "timeframe": NEWS_MARKET_TIMEFRAME,
+                    "reason": "Market context retrieval failed",
+                    "latest_candle_price": None,
+                    "previous_candle_price": None,
+                    "price_change_pct": None,
+                    "volume": None,
+                    "latest_candle_timestamp": None,
+                    "candle_age_minutes": None,
+                }
+
+        market_contexts.append(context_cache[cache_key])
+
+    analysis["market_context"] = market_contexts
+
+    return analysis
+
+
+async def run_news_analysis(
+    assets: list[dict] | None = None,
+) -> dict:
+    if assets is None:
+        with SessionLocal() as db:
+            assets = get_active_news_assets(db)
+
+    if not assets:
+        raise RuntimeError(
+            "No active market assets found in the database"
+        )
+
+    client = RSSNewsClient()
+
+    try:
+        collection = await client.fetch_all()
+    finally:
+        await client.close()
+
+    try:
+        fear_greed = await collect_fear_greed()
+    except Exception as exc:
+        logger.exception("Fear & Greed collection failed")
+
+        fear_greed = {
+            "status": "failed",
+            "error": str(exc),
+        }
+
+    deduplication = deduplicate_articles(
+        collection["articles"]
+    )
+
+    analyzed_articles = []
+    persistence_records = []
+    context_cache = {}
+
+    with SessionLocal() as db:
+        for article in deduplication["articles"]:
+            try:
+                analysis = classify_news(article, assets)
+
+                analysis = attach_market_context(
+                    db=db,
+                    analysis=analysis,
+                    context_cache=context_cache,
+                )
+
+                analyzed_articles.append(analysis)
+
+                persistence_records.append({
+                    "article": article,
+                    "analysis": analysis,
+                })
+
+            except Exception:
+                logger.exception(
+                    "Failed to classify article: %s",
+                    article.get("article_id"),
+                )
+
+        severity_counts = {
+            "critical": 0,
+            "high": 0,
+            "medium": 0,
+            "low": 0,
+        }
+
+        sentiment_counts = {
+            "positive": 0,
+            "negative": 0,
+            "neutral": 0,
+        }
+
+        for article in analyzed_articles:
+            severity = article["severity"]["severity"]
+            sentiment = article["sentiment"]["sentiment"]
+
+            if severity in severity_counts:
+                severity_counts[severity] += 1
+
+            if sentiment in sentiment_counts:
+                sentiment_counts[sentiment] += 1
+
+        persistence = {
+            "status": "pending",
+            "received": len(persistence_records),
+            "inserted": 0,
+            "duplicates": 0,
+        }
+
+        try:
+            persistence_result = save_analyzed_articles(
+                db,
+                persistence_records,
+            )
+
+            persistence = {
+                "status": "ok",
+                **persistence_result,
+            }
+
+        except Exception:
+            logger.exception(
+                "Failed to persist analyzed news articles"
+            )
+
+            persistence["status"] = "failed"
+
+    market_context_counts = {
+        "available": 0,
+        "stale": 0,
+        "unavailable": 0,
+        "ambiguous": 0,
+        "failed": 0,
+    }
+
+    for article in analyzed_articles:
+        for context in article.get("market_context", []):
+            status = context.get("status")
+
+            if status in market_context_counts:
+                market_context_counts[status] += 1
+
+    if not collection["successful_sources"]:
+        pipeline_status = "failed"
+    elif (
+        collection["failed_sources"]
+        or persistence["status"] == "failed"
+        or fear_greed["status"] != "success"
+    ):
+        pipeline_status = "partial"
+    else:
+        pipeline_status = "ok"
+
+    return {
+        "status": pipeline_status,
+        "assets_loaded": len(assets),
+
+        "collection": {
+            "total_articles": collection["total_articles"],
+            "successful_sources": collection["successful_sources"],
+            "failed_sources": collection["failed_sources"],
+        },
+
+        "fear_greed": fear_greed,
+
+        "deduplication": {
+            "total_received": deduplication["total_received"],
+            "unique_articles": deduplication["unique_articles"],
+            "duplicates_removed": deduplication["duplicates_removed"],
+        },
+
+        "analysis": {
+            "total_analyzed": len(analyzed_articles),
+            "sentiment_counts": sentiment_counts,
+            "severity_counts": severity_counts,
+        },
+
+        "market_context": {
+            "timeframe": NEWS_MARKET_TIMEFRAME,
+            "coin_contexts": market_context_counts,
+        },
+
+        "persistence": persistence,
+        "articles": analyzed_articles,
+    }
+
+
+========== FILE: app\agents\research\pipeline.py ==========
+
+
+import asyncio
+import json
+import logging
+
+from pathlib import Path
+
+from app.core.config import settings
+from app.core.database import SessionLocal
+
+from app.agents.research.candidate_filter import (
+    filter_research_candidates,
+)
+from app.agents.research.news_collector import (
+    collect_coin_news_batch,
+    get_candidate_key,
+)
+from app.agents.research.targeted_news_collector import (
+    collect_targeted_coin_news,
+)
+from app.agents.research.market_data_collector import (
+    collect_research_market_data,
+)
+from app.agents.research.market_context import (
+    get_research_market_context,
+)
+from app.agents.research.config import RESEARCH_CONFIG
+from app.agents.research.data_collector import ResearchDataCollector
+from app.agents.research.evaluator import evaluate_project
+from app.agents.research.report import (
+    build_research_report,
+    print_research_report,
+)
+from app.agents.research.watchlist_service import (
+    save_research_candidate,
+)
+from app.integrations.exchange.client import create_exchange_client
+from app.integrations.market_data.coingecko import CoinGeckoClient
+
+logger = logging.getLogger(__name__)
+
+OUTPUT_DIR = Path("data/research")
+
+NEWS_SEVERITY_WEIGHTS = {
+    "low": 1.0,
+    "medium": 1.5,
+    "high": 2.0,
+    "critical": 3.0,
+}
+
+NEWS_SENTIMENT_VALUES = {
+    "positive": 1,
+    "negative": -1,
+    "neutral": 0,
+}
+
+
+def merge_news_results(
+    database_result: dict | None,
+    targeted_result: dict | None,
+) -> dict:
+    sources = [
+        result
+        for result in (database_result, targeted_result)
+        if isinstance(result, dict)
+    ]
+
+    available_sources = [
+        result
+        for result in sources
+        if result.get("status") == "available"
+        and isinstance(result.get("data"), dict)
+    ]
+
+    if not available_sources:
+        errors = [
+            result.get("reason", "Unknown news collection error")
+            for result in sources
+            if result.get("status") == "error"
+        ]
+
+        return {
+            "status": "error" if errors else "unavailable",
+            "data": None,
+            "reason": "; ".join(errors) if errors else (
+                "No matching analyzed or targeted news articles found"
+            ),
+        }
+
+    unique_articles = {}
+    discovery_sources = []
+
+    for result in available_sources:
+        data = result["data"]
+
+        discovery_source = data.get("discovery_source")
+
+        if discovery_source:
+            discovery_sources.append(discovery_source)
+        else:
+            discovery_sources.append("Existing database")
+
+        for article in data.get("articles", []):
+            identity = (
+                str(article.get("url") or "").strip().lower()
+                or str(article.get("title") or "").strip().lower()
+            )
+
+            if identity and identity not in unique_articles:
+                unique_articles[identity] = article
+
+    articles = list(unique_articles.values())
+
+    sentiment_counts = {
+        "positive": 0,
+        "negative": 0,
+        "neutral": 0,
+    }
+
+    severity_counts = {
+        "low": 0,
+        "medium": 0,
+        "high": 0,
+        "critical": 0,
+    }
+
+    weighted_sentiment = 0.0
+    maximum_weight = 0.0
+
+    for article in articles:
+        sentiment = str(
+            article.get("sentiment") or "neutral"
+        ).lower()
+
+        severity = str(
+            article.get("severity") or "low"
+        ).lower()
+
+        if sentiment not in NEWS_SENTIMENT_VALUES:
+            continue
+
+        weight = NEWS_SEVERITY_WEIGHTS.get(
+            severity,
+            1.0,
+        )
+
+        sentiment_counts[sentiment] += 1
+
+        if severity in severity_counts:
+            severity_counts[severity] += 1
+
+        weighted_sentiment += (
+            NEWS_SENTIMENT_VALUES[sentiment] * weight
+        )
+
+        maximum_weight += weight
+
+    valid_count = sum(sentiment_counts.values())
+
+    if valid_count == 0 or maximum_weight == 0:
+        return {
+            "status": "unavailable",
+            "data": None,
+            "reason": "No valid news sentiment evidence available",
+        }
+
+    score = round(
+        50 + (
+            50 * weighted_sentiment / maximum_weight
+        ),
+        2,
+    )
+
+    return {
+        "status": "available",
+        "data": {
+            "period_days": 7,
+            "article_count": valid_count,
+            "sentiment_counts": sentiment_counts,
+            "severity_counts": severity_counts,
+            "score": score,
+            "scoring_method": (
+                "Severity-weighted sentiment heuristic: "
+                "positive=+1, neutral=0, negative=-1"
+            ),
+            "discovery_sources": sorted(set(discovery_sources)),
+            "articles": articles[:20],
+            "evidence_note": (
+                "Combined from returned article evidence. "
+                "Article evidence is limited to the first 20 "
+                "records per source."
+            ),
+        },
+    }
+
+
+def sync_research_watchlist(report: dict) -> None:
+    db = SessionLocal()
+
+    try:
+        for project in report.get("projects", []):
+            coingecko_id = project.get("coingecko_id")
+
+            if not coingecko_id:
+                continue
+
+            candidate = save_research_candidate(
+                db,
+                coingecko_id=coingecko_id,
+                name=project.get("name") or "Unknown",
+                symbol=project.get("symbol") or "UNKNOWN",
+                market_cap_rank=project.get("market_cap_rank"),
+                research_score=project.get("score"),
+                coverage=project.get("coverage"),
+            )
+
+            project["watchlist_status"] = candidate.decision.value
+
+        logger.info(
+            "Research watchlist synchronized: %s projects",
+            len(report.get("projects", [])),
+        )
+
+    finally:
+        db.close()
+
+
+async def run_research_pipeline(max_candidates: int = 5) -> dict:
+    coingecko = CoinGeckoClient()
+    exchange = None
+
+    github_token = (
+        settings.github_token.get_secret_value()
+        if settings.github_token
+        else None
+    )
+
+    research_collector = ResearchDataCollector(
+        github_token=github_token
+    )
+
+    results = []
+
+    try:
+        logger.info("Starting small-cap research pipeline")
+
+        candidates = await coingecko.get_ranked_candidates(
+            start_rank=RESEARCH_CONFIG.min_market_cap_rank,
+            end_rank=RESEARCH_CONFIG.max_market_cap_rank,
+        )
+
+        logger.info(
+            "Retrieved %s candidates from CoinGecko",
+            len(candidates),
+        )
+
+        screening = filter_research_candidates(candidates)
+
+        eligible_candidates = screening["eligible"]
+        rejected_candidates = screening["rejected"]
+
+        logger.info(
+            "Candidate screening: received=%s eligible=%s rejected=%s",
+            screening["total_received"],
+            screening["total_eligible"],
+            screening["total_rejected"],
+        )
+
+        for rejected in rejected_candidates:
+            logger.info(
+                "Excluded candidate: %s (%s) - %s",
+                rejected["name"],
+                rejected["symbol"],
+                rejected["reason"],
+            )
+
+        candidates = eligible_candidates[:max_candidates]
+
+        logger.info(
+            "Selected %s candidates for research",
+            len(candidates),
+        )
+
+        if not candidates:
+            logger.warning(
+                "No eligible candidates found after screening"
+            )
+
+        market_collection_results = {}
+
+        if candidates:
+            try:
+                logger.info(
+                    "Starting Research candidate market-data collection"
+                )
+
+                exchange = create_exchange_client()
+
+                all_coins = await coingecko.get_coin_list()
+
+                market_collection = await collect_research_market_data(
+                    candidates=candidates,
+                    exchange=exchange,
+                    all_coins=all_coins,
+                    timeframe="1h",
+                    candle_limit=100,
+                )
+
+                market_collection_results = {
+                    item["coingecko_id"]: item
+                    for item in market_collection.get("results", [])
+                    if item.get("coingecko_id")
+                }
+
+                for item in market_collection.get("results", []):
+                    logger.info(
+                        "Research market-data candidate: name=%s symbol=%s "
+                        "status=%s pair=%s reason=%s quote_volume=%s",
+                        item.get("name"),
+                        item.get("symbol"),
+                        item.get("status"),
+                        item.get("binance_pair"),
+                        item.get("reason"),
+                        item.get("quote_volume"),
+                    )
+
+                logger.info(
+                    "Research market-data collection completed: "
+                    "status=%s matched=%s saved_assets=%s "
+                    "saved_candles=%s unavailable=%s failed=%s",
+                    market_collection.get("status"),
+                    market_collection.get("assets_matched"),
+                    market_collection.get("assets_saved"),
+                    market_collection.get("candles_saved"),
+                    market_collection.get("assets_unavailable"),
+                    market_collection.get("assets_failed"),
+                )
+
+            except Exception:
+                logger.exception(
+                    "Research market-data collection failed"
+                )
+
+                market_collection_results = {
+                    candidate.get("id"): {
+                        "status": "error",
+                        "reason": "Research market-data collection failed",
+                        "coingecko_id": candidate.get("id"),
+                        "symbol": candidate.get("symbol"),
+                        "name": candidate.get("name"),
+                        "timeframe": "1h",
+                    }
+                    for candidate in candidates
+                    if candidate.get("id")
+                }
+
+        database_news_results = {}
+        targeted_news_results = {}
+
+        try:
+            database_news_results = collect_coin_news_batch(
+                candidates
+            )
+
+            logger.info(
+                "Database news collection completed for %s candidates",
+                len(database_news_results),
+            )
+
+        except Exception:
+            logger.exception(
+                "Database news collection failed"
+            )
+
+        try:
+            targeted_news_results = (
+                await collect_targeted_coin_news(
+                    candidates=candidates,
+                    days=7,
+                )
+            )
+
+            logger.info(
+                "Targeted news collection completed for %s candidates",
+                len(targeted_news_results),
+            )
+
+        except Exception:
+            logger.exception(
+                "Targeted news collection failed"
+            )
+
+        news_results = {}
+
+        for candidate in candidates:
+            candidate_key = get_candidate_key(candidate)
+
+            database_result = database_news_results.get(
+                candidate_key
+            )
+
+            targeted_result = targeted_news_results.get(
+                candidate_key
+            )
+
+            merged_result = merge_news_results(
+                database_result=database_result,
+                targeted_result=targeted_result,
+            )
+
+            news_results[candidate_key] = merged_result
+
+            logger.info(
+                "Combined news result for %s: status=%s articles=%s score=%s",
+                candidate.get("name", candidate_key),
+                merged_result.get("status"),
+                (
+                    merged_result.get("data", {}).get("article_count", 0)
+                    if merged_result.get("data")
+                    else 0
+                ),
+                (
+                    merged_result.get("data", {}).get("score")
+                    if merged_result.get("data")
+                    else None
+                ),
+            )
+
+        try:
+            defillama_protocols = (
+                await research_collector.defillama.get_protocols()
+            )
+
+            logger.info(
+                "Loaded %s DeFiLlama protocols",
+                len(defillama_protocols),
+            )
+
+        except Exception:
+            logger.exception("Could not load DeFiLlama protocols")
+            defillama_protocols = []
+
+        for index, candidate in enumerate(candidates, start=1):
+            name = candidate.get("name") or "Unknown"
+            symbol = candidate.get("symbol") or "UNKNOWN"
+            coingecko_id = candidate.get("id")
+
+            logger.info(
+                "Researching candidate %s/%s: %s",
+                index,
+                len(candidates),
+                name,
+            )
+
+            try:
+                token_contract = None
+
+                try:
+                    token_contract = (
+                        await coingecko.get_verified_token_contract(
+                            coingecko_id
+                        )
+                    )
+
+                    if token_contract:
+                        logger.info(
+                            "Contract found for %s on %s",
+                            name,
+                            token_contract["platform"],
+                        )
+                    else:
+                        logger.info(
+                            "No supported contract mapping found for %s",
+                            name,
+                        )
+
+                except Exception:
+                    logger.exception(
+                        "CoinGecko contract lookup failed for %s",
+                        name,
+                    )
+
+                research_data = (
+                    await research_collector.collect_project_data(
+                        candidate=candidate,
+                        defillama_protocols=defillama_protocols,
+                        token_contract=token_contract,
+                    )
+                )
+
+                research_data.setdefault("sources", {})
+
+                news_result = news_results.get(
+                    get_candidate_key(candidate),
+                    {
+                        "status": "error",
+                        "data": None,
+                        "reason": "News result unavailable",
+                    },
+                )
+
+                research_data["sources"]["news"] = news_result
+
+                try:
+                    market_context = get_research_market_context(
+                        coingecko_id=coingecko_id,
+                        symbol=symbol,
+                        name=name,
+                        timeframe="1h",
+                    )
+
+                    collection_result = (
+                        market_collection_results.get(coingecko_id)
+                    )
+
+                    if collection_result:
+                        market_context["collection"] = (
+                            collection_result
+                        )
+
+                    research_data["sources"]["market_data"] = (
+                        market_context
+                    )
+
+                    logger.info(
+                        "Market context for %s: status=%s collection=%s",
+                        name,
+                        market_context.get("status", "unknown"),
+                        (
+                            collection_result.get("status", "unknown")
+                            if collection_result
+                            else "not_attempted"
+                        ),
+                    )
+
+                except Exception:
+                    logger.exception(
+                        "Market context retrieval failed for %s",
+                        name,
+                    )
+
+                    research_data["sources"]["market_data"] = {
+                        "status": "error",
+                        "reason": "Market context retrieval failed",
+                        "coingecko_id": coingecko_id,
+                        "symbol": symbol,
+                        "asset_name": name,
+                        "timeframe": "1h",
+                        "collection": market_collection_results.get(
+                            coingecko_id
+                        ),
+                    }
+
+                evaluation = evaluate_project(research_data)
+
+                evaluation["sources"] = research_data.get(
+                    "sources",
+                    {},
+                )
+
+                results.append(evaluation)
+
+            except Exception:
+                logger.exception(
+                    "Research failed for %s",
+                    name,
+                )
+
+                results.append({
+                    "project": {
+                        "name": name,
+                        "symbol": symbol,
+                        "coingecko_id": coingecko_id,
+                        "market_cap_rank": candidate.get(
+                            "market_cap_rank"
+                        ),
+                    },
+                    "category_scores": {},
+                    "score": {
+                        "score": None,
+                        "coverage": 0,
+                        "available_categories": [],
+                        "unavailable_categories": [],
+                    },
+                    "evidence": {},
+                    "research_status": "insufficient_data",
+                    "watchlist_status": "pending_review",
+                    "sources": {},
+                })
+
+        report = build_research_report(results)
+
+        sync_research_watchlist(report)
+
+        OUTPUT_DIR.mkdir(
+            parents=True,
+            exist_ok=True,
+        )
+
+        output_file = OUTPUT_DIR / "latest_report.json"
+
+        with output_file.open("w", encoding="utf-8") as file:
+            json.dump(
+                report,
+                file,
+                indent=4,
+                ensure_ascii=False,
+                default=str,
+            )
+
+        print_research_report(report)
+
+        logger.info(
+            "Research report saved to %s",
+            output_file,
+        )
+
+        return report
+
+    finally:
+        await research_collector.close()
+        await coingecko.close()
+
+        if exchange is not None:
+            try:
+                await exchange.close()
+            except Exception:
+                logger.exception(
+                    "Could not close exchange client"
+                )
+
+
+async def main():
+    await run_research_pipeline(max_candidates=5)
+
+
+if __name__ == "__main__":
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    )
+
+    asyncio.run(main())
+
+
+========== FILE MISSING: app\agents\technical\runner.py ==========
+
+
+
+========== FILE: app\agents\strategy\strategies\trial_strategy.py ==========
+
+from decimal import Decimal
+
+from app.agents.strategy.interface import BaseStrategy
+from app.agents.strategy.schemas import (
+    Candle,
+    SignalDirection,
+    StrategyConfig,
+    StrategySignal,
+)
+
+
+def calculate_ema(values: list[float], period: int) -> float:
+    if period < 1 or len(values) < period:
+        raise ValueError("Insufficient values for EMA")
+
+    multiplier = 2 / (period + 1)
+    ema = sum(values[:period]) / period
+
+    for value in values[period:]:
+        ema = (value - ema) * multiplier + ema
+
+    return ema
+
+
+def calculate_rsi(values: list[float], period: int) -> float:
+    if period < 1 or len(values) <= period:
+        raise ValueError("Insufficient values for RSI")
+
+    gains = []
+    losses = []
+
+    for index in range(1, len(values)):
+        change = values[index] - values[index - 1]
+        gains.append(max(change, 0))
+        losses.append(max(-change, 0))
+
+    average_gain = sum(gains[:period]) / period
+    average_loss = sum(losses[:period]) / period
+
+    for index in range(period, len(gains)):
+        average_gain = (
+            average_gain * (period - 1) + gains[index]
+        ) / period
+        average_loss = (
+            average_loss * (period - 1) + losses[index]
+        ) / period
+
+    if average_loss == 0:
+        return 100.0 if average_gain > 0 else 50.0
+
+    relative_strength = average_gain / average_loss
+    return 100 - (100 / (1 + relative_strength))
+
+
+class TrialStrategy(BaseStrategy):
+    def __init__(self, config: StrategyConfig | None = None):
+        super().__init__(
+            config or StrategyConfig(strategy_id="trial_ema_rsi")
+        )
+
+    def generate_signal(
+        self,
+        symbol: str,
+        candles: list[Candle],
+    ) -> StrategySignal:
+        if not self.config.enabled:
+            return self._hold(symbol, "Strategy is disabled")
+
+        minimum = max(
+            self.config.slow_ema_period + 1,
+            self.config.rsi_period + 1,
+            self.config.volume_period + 1
+            if self.config.require_volume_confirmation
+            else 0,
+        )
+
+        if len(candles) < minimum:
+            return self._hold(symbol, "Insufficient candle history")
+
+        closes = [float(candle.close) for candle in candles]
+        volumes = [float(candle.volume) for candle in candles]
+
+        fast_ema = calculate_ema(
+            closes, self.config.fast_ema_period
+        )
+        slow_ema = calculate_ema(
+            closes, self.config.slow_ema_period
+        )
+
+        previous_fast_ema = calculate_ema(
+            closes[:-1], self.config.fast_ema_period
+        )
+        previous_slow_ema = calculate_ema(
+            closes[:-1], self.config.slow_ema_period
+        )
+
+        rsi = calculate_rsi(closes, self.config.rsi_period)
+
+        bullish_crossover = (
+            previous_fast_ema <= previous_slow_ema
+            and fast_ema > slow_ema
+        )
+
+        bearish_crossover = (
+            previous_fast_ema >= previous_slow_ema
+            and fast_ema < slow_ema
+        )
+
+        average_volume = (
+            sum(volumes[-self.config.volume_period - 1:-1])
+            / self.config.volume_period
+        )
+
+        current_volume = volumes[-1]
+
+        volume_confirmed = (
+            not self.config.require_volume_confirmation
+            or current_volume
+            >= average_volume * self.config.volume_multiplier
+        )
+
+        price = Decimal(str(candles[-1].close))
+
+        stop_loss = price * (
+            Decimal("1")
+            - Decimal(str(self.config.stop_loss_pct / 100))
+        )
+
+        take_profit = price * (
+            Decimal("1")
+            + Decimal(str(self.config.take_profit_pct / 100))
+        )
+
+        metadata = {
+            "fast_ema": fast_ema,
+            "slow_ema": slow_ema,
+            "previous_fast_ema": previous_fast_ema,
+            "previous_slow_ema": previous_slow_ema,
+            "rsi": rsi,
+            "current_volume": current_volume,
+            "average_volume": average_volume,
+            "volume_confirmed": volume_confirmed,
+            "bullish_crossover": bullish_crossover,
+            "bearish_crossover": bearish_crossover,
+        }
+
+        if (
+            bullish_crossover
+            and rsi < self.config.rsi_buy_threshold
+            and volume_confirmed
+        ):
+            return StrategySignal(
+                strategy_id=self.config.strategy_id,
+                symbol=symbol,
+                direction=SignalDirection.BUY,
+                entry=price,
+                stop_loss=stop_loss,
+                take_profit=take_profit,
+                reason=(
+                    "Bullish EMA crossover, RSI confirmation "
+                    "and volume confirmation"
+                ),
+                metadata=metadata,
+            )
+
+        if (
+            bearish_crossover
+            or rsi >= self.config.rsi_sell_threshold
+        ):
+            return StrategySignal(
+                strategy_id=self.config.strategy_id,
+                symbol=symbol,
+                direction=SignalDirection.SELL,
+                entry=price,
+                reason="Bearish EMA crossover or RSI exit condition",
+                metadata=metadata,
+            )
+
+        if bullish_crossover and not volume_confirmed:
+            reason = "Bullish crossover rejected: insufficient volume"
+        else:
+            reason = "No entry or exit condition met"
+
+        return self._hold(symbol, reason, metadata)
+
+    def generate_exit_signal(
+        self,
+        symbol: str,
+        current_price: Decimal,
+        entry_price: Decimal,
+    ) -> StrategySignal:
+        current_price = Decimal(str(current_price))
+        entry_price = Decimal(str(entry_price))
+
+        stop_loss = entry_price * (
+            Decimal("1")
+            - Decimal(str(self.config.stop_loss_pct / 100))
+        )
+
+        take_profit = entry_price * (
+            Decimal("1")
+            + Decimal(str(self.config.take_profit_pct / 100))
+        )
+
+        if current_price <= stop_loss:
+            reason = "Stop-loss price reached"
+        elif current_price >= take_profit:
+            reason = "Take-profit price reached"
+        else:
+            return self._hold(
+                symbol,
+                "Neither stop-loss nor take-profit reached",
+                {
+                    "current_price": str(current_price),
+                    "stop_loss": str(stop_loss),
+                    "take_profit": str(take_profit),
+                },
+            )
+
+        return StrategySignal(
+            strategy_id=self.config.strategy_id,
+            symbol=symbol,
+            direction=SignalDirection.SELL,
+            entry=current_price,
+            reason=reason,
+            metadata={
+                "position_entry": str(entry_price),
+                "stop_loss": str(stop_loss),
+                "take_profit": str(take_profit),
+            },
+        )
+
+    def _hold(self, symbol, reason, metadata=None):
+        return StrategySignal(
+            strategy_id=self.config.strategy_id,
+            symbol=symbol,
+            direction=SignalDirection.HOLD,
+            reason=reason,
+            metadata=metadata or {},
+        )
+
+
+========== FILE: app\models\exchange_account.py ==========
+
+
+from decimal import Decimal
+
+from sqlalchemy import Boolean, CheckConstraint, Numeric, String, text
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import BaseModel
+
+
+class ExchangeAccount(BaseModel):
+    __tablename__ = "exchange_accounts"
+
+    __table_args__ = (
+        CheckConstraint(
+            "environment IN ('paper', 'live')",
+            name="ck_exchange_accounts_environment",
+        ),
+        CheckConstraint(
+            "paper_balance >= 0",
+            name="ck_exchange_accounts_paper_balance",
+        ),
+    )
+
+    exchange_name: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        index=True,
+    )
+
+    account_name: Mapped[str] = mapped_column(
+        String(100),
+        nullable=False,
+    )
+
+    environment: Mapped[str] = mapped_column(
+        String(10),
+        default="paper",
+        server_default=text("'paper'"),
+        nullable=False,
+    )
+
+    quote_currency: Mapped[str] = mapped_column(
+        String(20),
+        default="USDT",
+        server_default=text("'USDT'"),
+        nullable=False,
+    )
+
+    paper_balance: Mapped[Decimal] = mapped_column(
+        Numeric(20, 8),
+        default=Decimal("10000"),
+        server_default=text("10000"),
+        nullable=False,
+    )
+
+    is_active: Mapped[bool] = mapped_column(
+        Boolean,
+        default=True,
+        server_default=text("true"),
+        nullable=False,
+    )
+
+
+========== FILE: app\models\trade_proposal.py ==========
+
+
+import enum
+from datetime import datetime
+from uuid import UUID
+
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Index,
+    JSON,
+    Numeric,
+    String,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID as PostgreSQLUUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import BaseModel
+
+
+class ProposalDecision(str, enum.Enum):
+    BUY = "BUY"
+    SELL = "SELL"
+    HOLD = "HOLD"
+
+
+class ProposalApprovalStatus(str, enum.Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+    EXPIRED = "expired"
+
+
+class ProposalRiskStatus(str, enum.Enum):
+    PENDING = "pending"
+    APPROVED = "approved"
+    REJECTED = "rejected"
+
+
+class ProposalExecutionStatus(str, enum.Enum):
+    PENDING = "pending"
+    EXECUTED = "executed"
+
+
+class TradeProposalRecord(BaseModel):
+    __tablename__ = "trade_proposals"
+
+    __table_args__ = (
+        CheckConstraint(
+            "decision IN ('BUY', 'SELL', 'HOLD')",
+            name="ck_trade_proposals_decision",
+        ),
+        CheckConstraint(
+            "approval_status IN ('pending', 'approved', 'rejected', 'expired')",
+            name="ck_trade_proposals_approval_status",
+        ),
+        CheckConstraint(
+            "risk_validation_status IN ('pending', 'approved', 'rejected')",
+            name="ck_trade_proposals_risk_status",
+        ),
+        CheckConstraint(
+            "execution_status IN ('pending', 'executed')",
+            name="ck_trade_proposals_execution_status",
+        ),
+        CheckConstraint(
+            "agreement_score >= 0 AND agreement_score <= 100",
+            name="ck_trade_proposals_agreement_score",
+        ),
+        CheckConstraint(
+            "entry_price IS NULL OR entry_price > 0",
+            name="ck_trade_proposals_entry_price",
+        ),
+        CheckConstraint(
+            "stop_loss IS NULL OR stop_loss > 0",
+            name="ck_trade_proposals_stop_loss",
+        ),
+        CheckConstraint(
+            "take_profit IS NULL OR take_profit > 0",
+            name="ck_trade_proposals_take_profit",
+        ),
+        Index("ix_trade_proposals_symbol", "symbol"),
+        Index("ix_trade_proposals_approval_status", "approval_status"),
+        Index("ix_trade_proposals_exchange_account_id", "exchange_account_id"),
+        Index("ix_trade_proposals_expires_at", "expires_at"),
+    )
+
+    proposal_id: Mapped[str] = mapped_column(
+        String(100),
+        unique=True,
+        nullable=False,
+        index=True,
+    )
+
+    exchange_account_id: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("exchange_accounts.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+
+    symbol: Mapped[str] = mapped_column(String(40), nullable=False)
+    timeframe: Mapped[str] = mapped_column(String(20), nullable=False)
+    decision: Mapped[str] = mapped_column(String(10), nullable=False)
+
+    entry_price: Mapped[float | None] = mapped_column(
+        Numeric(30, 12), nullable=True
+    )
+    stop_loss: Mapped[float | None] = mapped_column(
+        Numeric(30, 12), nullable=True
+    )
+    take_profit: Mapped[float | None] = mapped_column(
+        Numeric(30, 12), nullable=True
+    )
+
+    strategy_id: Mapped[str | None] = mapped_column(
+        String(100), nullable=True
+    )
+
+    agreement_score: Mapped[float] = mapped_column(
+        Numeric(8, 6), nullable=False
+    )
+
+    supporting_agents: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    conflicting_agents: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    reasons: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    risks: Mapped[list] = mapped_column(
+        JSON, nullable=False, default=list
+    )
+    evidence: Mapped[dict] = mapped_column(
+        JSON, nullable=False, default=dict
+    )
+
+    human_approval_required: Mapped[bool] = mapped_column(
+        Boolean,
+        nullable=False,
+        default=True,
+        server_default=text("true"),
+    )
+
+    approval_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+
+    risk_validation_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+
+    risk_assessment: Mapped[dict | None] = mapped_column(
+        JSON, nullable=True
+    )
+
+    risk_assessed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    approved_by: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+
+    approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    rejected_by: Mapped[UUID | None] = mapped_column(
+        PostgreSQLUUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="RESTRICT"),
+        nullable=True,
+    )
+
+    rejected_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    approval_note: Mapped[str | None] = mapped_column(
+        String(1000), nullable=True
+    )
+
+    execution_status: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default="pending",
+        server_default=text("'pending'"),
+    )
+
+    executed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    proposal_created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+    expires_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False
+    )
+
+
+========== FILE: app\models\order.py ==========
+
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Numeric,
+    String,
+    Text,
+    text,
+)
+from sqlalchemy.dialects.postgresql import UUID
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.models.base import BaseModel
+
+
+class Order(BaseModel):
+    __tablename__ = "orders"
+
+    __table_args__ = (
+        CheckConstraint(
+            "side IN ('BUY', 'SELL')",
+            name="ck_orders_side",
+        ),
+        CheckConstraint(
+            "order_type IN ('market')",
+            name="ck_orders_type",
+        ),
+        CheckConstraint(
+            "status IN ('filled', 'cancelled', 'rejected')",
+            name="ck_orders_status",
+        ),
+        CheckConstraint(
+            "quantity > 0",
+            name="ck_orders_quantity",
+        ),
+        CheckConstraint(
+            "price > 0",
+            name="ck_orders_price",
+        ),
+        CheckConstraint(
+            "quote_amount > 0",
+            name="ck_orders_quote_amount",
+        ),
+    )
+
+    exchange_account_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("exchange_accounts.id"),
+        nullable=False,
+        index=True,
+    )
+
+    trade_proposal_id: Mapped[str | None] = mapped_column(
+        String(100),
+        ForeignKey("trade_proposals.proposal_id", ondelete="RESTRICT"),
+        nullable=True,
+        unique=True,
+        index=True,
+    )
+
+    symbol: Mapped[str] = mapped_column(
+        String(40),
+        nullable=False,
+        index=True,
+    )
+
+    side: Mapped[str] = mapped_column(
+        String(4),
+        nullable=False,
+    )
+
+    order_type: Mapped[str] = mapped_column(
+        String(20),
+        default="market",
+        server_default=text("'market'"),
+        nullable=False,
+    )
+
+    status: Mapped[str] = mapped_column(
+        String(20),
+        default="filled",
+        server_default=text("'filled'"),
+        nullable=False,
+    )
+
+    quantity: Mapped[Decimal] = mapped_column(
+        Numeric(30, 12),
+        nullable=False,
+    )
+
+    price: Mapped[Decimal] = mapped_column(
+        Numeric(30, 12),
+        nullable=False,
+    )
+
+    quote_amount: Mapped[Decimal] = mapped_column(
+        Numeric(30, 12),
+        nullable=False,
+    )
+
+    strategy_id: Mapped[str | None] = mapped_column(
+        String(100),
+        nullable=True,
+    )
+
+    reason: Mapped[str | None] = mapped_column(
+        Text,
+        nullable=True,
+    )
+
+    executed_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True),
+        server_default=text("now()"),
+        nullable=False,
+    )
